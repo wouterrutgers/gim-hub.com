@@ -22,6 +22,7 @@
   ];
 
   const secondaryLinks = [
+    { label: "Wrapped", href: "/group/wrapped" },
     { label: "Panels", href: "/group/panels" },
     { label: "Settings", href: "/group/settings" },
   ];

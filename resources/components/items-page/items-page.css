@@ -213,23 +213,41 @@
   }
 }
 
-.workspace-page:has(.items-scroll-area) {
+.workspace-page:has(> .items-page-header) {
+  --items-scroll-gutter: calc(5px + var(--items-scrollbar-width, 0px));
+
   gap: 8px;
+  padding-inline-end: var(--items-scroll-gutter);
+  margin-inline-end: calc(-1 * var(--items-scroll-gutter));
+}
+
+.workspace-page:has(> .items-scroll-area) {
   overflow-y: auto;
-  padding-inline-end: calc(3px + var(--items-scrollbar-width, 0px));
-  margin-inline-end: calc(-3px - var(--items-scrollbar-width, 0px));
+}
+
+.items-scroll-area,
+.wanted-list,
+.banked-experience {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .items-scroll-area {
   flex: 1 0 264px;
   min-height: 100px;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
   padding: 3px;
 }
 
-.workspace-page > .items-scroll-area {
-  margin-inline: -3px calc(-3px - var(--items-scrollbar-width, 0px));
+.workspace-page > :is(.items-scroll-area, .wanted-list, .banked-experience) {
+  margin-inline: -5px calc(-1 * var(--items-scroll-gutter));
+  padding-inline: 5px;
+}
+
+.workspace-page > :is(.wanted-list, .banked-experience) {
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin-block-start: -5px;
+  padding-block: 5px;
 }
 
 .bank-item {
@@ -541,8 +559,12 @@
 }
 
 @media (width <= 767px), (height <= 500px) {
-  .workspace-page:has(.items-scroll-area) {
+  .workspace-page:has(> .items-page-header) {
     margin-inline-end: -5px;
+  }
+
+  .workspace-page > .items-scroll-area {
+    flex-shrink: 1;
   }
 }
 

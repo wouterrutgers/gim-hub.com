@@ -1,5 +1,5 @@
 <script setup>
-  import { computed, nextTick, ref, watch } from "vue";
+  import { computed, nextTick, ref, watch, watchPostEffect } from "vue";
   import { useRoute, useRouter } from "vue-router";
   import * as Member from "../../game/member";
   import { useGameDataStore } from "../../stores/game-data";
@@ -65,6 +65,9 @@
   const bankView = computed(function getBankView() {
     return !wantedView.value && !bankedExperienceView.value;
   });
+  const itemBank = ref();
+  const wantedList = ref();
+  const bankedExperience = ref();
   const selectedItemDetails = ref();
   const [selectedItemIdentifier, setSelectedItemIdentifier] = useRememberedState({
     key: "bank-selected-item",
@@ -436,6 +439,29 @@
       window.clearTimeout(timeout);
     });
   });
+
+  watchPostEffect(function observeItemsScrollbar(onCleanup) {
+    const view = bankView.value ? itemBank.value : wantedView.value ? wantedList.value : bankedExperience.value;
+
+    if (!view) {
+      return;
+    }
+
+    const scroller = view.$el;
+    const workspace = scroller.parentElement;
+
+    function updateScrollbarWidth() {
+      workspace.style.setProperty("--items-scrollbar-width", `${scroller.offsetWidth - scroller.clientWidth}px`);
+    }
+
+    updateScrollbarWidth();
+    const observer = new ResizeObserver(updateScrollbarWidth);
+    observer.observe(scroller);
+    onCleanup(function stopObservingItemsScrollbar() {
+      observer.disconnect();
+      workspace.style.removeProperty("--items-scrollbar-width");
+    });
+  });
 </script>
 
 <template>
@@ -486,8 +512,8 @@
       </div>
     </div>
   </header>
-  <WantedList v-show="wantedView" :active="wantedView" />
-  <BankedExperience v-if="bankedExperienceView" />
+  <WantedList v-show="wantedView" ref="wantedList" :active="wantedView" />
+  <BankedExperience v-if="bankedExperienceView" ref="bankedExperience" />
 
   <LoadingScreen v-if="bankView && !groupStore.loaded" />
   <div v-else-if="bankView && groupStore.items.size <= 0" id="items-page-no-items" class="rsborder rsbackground">
@@ -639,6 +665,7 @@
 
     <ItemBank
       :key="settingsStore.showItemOwners"
+      ref="itemBank"
       :sorted-items="sortedItems"
       :pinned-items="pinnedItems"
       :selected-item-identifier="selectedItemIdentifier"

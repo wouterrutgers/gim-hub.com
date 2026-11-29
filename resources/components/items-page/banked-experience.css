@@ -333,9 +333,16 @@
 }
 
 .banked-training-ledger {
-  --banked-ledger-columns: 28px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(5.75rem, 0.72fr);
+  --banked-ledger-include-width: 44px;
+  --banked-ledger-icon-width: 36px;
+  --banked-ledger-leading-columns: var(--banked-ledger-include-width) var(--banked-ledger-icon-width);
+  --banked-ledger-columns: var(--banked-ledger-leading-columns) minmax(0, 1.1fr) minmax(0, 1.2fr)
+    minmax(5.75rem, 0.72fr);
   --banked-ledger-gap: 10px;
   --banked-ledger-padding: 12px;
+  --banked-ledger-material-indent: calc(
+    var(--banked-ledger-include-width) + var(--banked-ledger-icon-width) + 2 * var(--banked-ledger-gap)
+  );
 
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -360,7 +367,11 @@
 }
 
 .banked-training-columns > :first-child {
-  grid-column: span 2;
+  text-align: center;
+}
+
+.banked-training-columns > :nth-child(2) {
+  grid-column: 3;
 }
 
 .banked-training-columns > :last-child,
@@ -385,11 +396,19 @@
   background: var(--surface-sunken);
 }
 
-.banked-experience-item {
+.banked-experience-item,
+.banked-training-include {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+}
+
+.banked-training-include {
+  min-block-size: 44px;
+  cursor: pointer;
+}
+
+.banked-experience-item {
+  grid-column: 2;
 }
 
 .banked-training-material,
@@ -435,7 +454,7 @@
 
 .banked-training-shortfall,
 .banked-training-ingredients {
-  margin-inline-start: calc(28px + var(--banked-ledger-gap));
+  margin-inline-start: var(--banked-ledger-material-indent);
 }
 
 .banked-experience details > summary {
@@ -532,17 +551,8 @@
   font-size: 0.9em;
 }
 
-.banked-ingredients-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 14px;
+.banked-ingredients-note {
   margin-block: 7px 5px;
-}
-
-.banked-ingredients-footer .men-button {
-  min-block-size: var(--banked-control-size);
-  margin-inline-start: auto;
 }
 
 .banked-visually-hidden {
@@ -614,17 +624,17 @@
   }
 
   .banked-training-row-main {
-    grid-template-columns: 28px minmax(0, 1fr) minmax(4.5rem, auto);
+    grid-template-columns: var(--banked-ledger-leading-columns) minmax(0, 1fr) minmax(4.5rem, auto);
   }
 
   .banked-training-method {
     grid-row: 2;
-    grid-column: 2 / -1;
+    grid-column: 3 / -1;
   }
 
   .banked-training-result {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 4;
   }
 
   .banked-training-ingredients {
@@ -632,7 +642,7 @@
   }
 
   .banked-training-ingredients > summary {
-    margin-inline-start: calc(28px + var(--banked-ledger-gap));
+    margin-inline-start: var(--banked-ledger-material-indent);
   }
 
   .banked-training-ingredient span {

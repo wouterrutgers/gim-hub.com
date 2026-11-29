@@ -518,6 +518,7 @@
             <h4 id="banked-materials-heading">Training materials</h4>
             <div v-if="selectedSkill.rows.length" class="banked-training-ledger">
               <div class="banked-training-columns" aria-hidden="true">
+                <span>Include</span>
                 <span>Material</span>
                 <span>Method</span>
                 <span>XP</span>

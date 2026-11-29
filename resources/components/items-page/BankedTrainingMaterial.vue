@@ -25,8 +25,16 @@
 <template>
   <li class="banked-training-row" :class="{ 'banked-training-excluded': row.excluded }">
     <div class="banked-training-row-main">
+      <label v-if="!row.followUp" class="banked-training-include">
+        <input
+          type="checkbox"
+          :aria-label="`Include ${materialName}`"
+          :checked="!row.excluded"
+          @change="$emit('toggle-excluded', row.itemId)"
+        />
+      </label>
       <span class="banked-experience-item">
-        <CachedImage :src="itemIcon(row.itemId)" alt="" width="28" height="28" />
+        <CachedImage :src="itemIcon(row.itemId)" alt="" width="36" height="36" />
       </span>
       <div class="banked-training-material">
         <strong>{{ materialName }}</strong>
@@ -51,16 +59,18 @@
         <strong v-else>{{ row.method.name }}</strong>
       </div>
       <div class="banked-training-result">
-        <span v-if="row.method.experience" class="banked-experience-value">
-          {{ format.format(row.experience) }} <small>{{ row.method.modifier?.estimated ? "avg. XP" : "XP" }}</small>
-        </span>
-        <span v-else>Preparation</span>
-        <span>{{ format.format(row.ready) }} ready</span>
+        <strong v-if="row.excluded">Excluded</strong>
+        <template v-else>
+          <span v-if="row.method.experience" class="banked-experience-value">
+            {{ format.format(row.experience) }} <small>{{ row.method.modifier?.estimated ? "avg. XP" : "XP" }}</small>
+          </span>
+          <span v-else>Preparation</span>
+          <span>{{ format.format(row.ready) }} ready</span>
+        </template>
       </div>
     </div>
 
-    <p v-if="row.excluded" class="banked-training-shortfall">Excluded from this skill</p>
-    <p v-else-if="row.locked || row.usedElsewhere || shortfalls.length" class="banked-training-shortfall">
+    <p v-if="!row.excluded && (row.locked || row.usedElsewhere || shortfalls.length)" class="banked-training-shortfall">
       <span v-if="row.locked">Requires {{ row.method.lock[0] || skill }} level {{ row.method.lock[1] }}</span>
       <span v-else-if="row.usedElsewhere">Used by other methods in this plan</span>
       <span v-else>
@@ -104,17 +114,9 @@
           <p v-else>No banked stock</p>
         </li>
       </ul>
-      <div v-if="materialsOpen" class="banked-ingredients-footer">
-        <p v-if="row.method.modifier?.note">{{ row.method.modifier.note }}</p>
-        <button
-          type="button"
-          class="men-button"
-          :aria-label="`${row.excluded ? 'Include' : 'Exclude'} ${materialName}`"
-          @click="$emit('toggle-excluded', row.itemId)"
-        >
-          {{ row.excluded ? "Include item" : "Exclude item" }}
-        </button>
-      </div>
+      <p v-if="materialsOpen && row.method.modifier?.note" class="banked-ingredients-note">
+        {{ row.method.modifier.note }}
+      </p>
     </details>
   </li>
 </template>

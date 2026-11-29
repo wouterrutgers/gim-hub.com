@@ -27,7 +27,7 @@
         <li>
           <strong>Check your materials.</strong> The <strong>ready</strong> count shows how many items you can use or
           make with that method. Open <strong>Materials and locations</strong> to see where items are stored, what's
-          missing, and what other methods already use. Select <strong>Exclude item</strong> to save supplies for later.
+          missing, and what other methods already use. Clear the checkbox beside an item's icon to save it for later.
         </li>
       </ol>
       <p class="banked-help-note">

@@ -7,6 +7,7 @@
   import AppNavigation from "../app-navigation/AppNavigation.vue";
   import ActivityFeed from "../player-activity/ActivityFeed.vue";
   import PlayerPreferences from "../player-preferences/PlayerPreferences.vue";
+  import WrappedInvitation from "../wrapped/WrappedInvitation.vue";
   import SidePanels from "./SidePanels.vue";
   import PluginWarnings from "./PluginWarnings.vue";
   import "./layout.css";
@@ -43,6 +44,7 @@
   const activityPageTarget = ref();
   const activityFeed = ref();
   const activityToggle = ref();
+  const mainContent = ref();
 
   async function openActivitySidebar() {
     settingsStore.setShowActivitySidebar(true);
@@ -82,9 +84,10 @@
     <aside v-if="props.showPanels" class="group-rail" aria-label="Your group">
       <SidePanels />
     </aside>
-    <main id="main-content" class="pointer-passthrough" :aria-label="pageName">
+    <main id="main-content" ref="mainContent" class="pointer-passthrough" :aria-label="pageName" tabindex="-1">
       <PlayerPreferences />
       <PluginWarnings />
+      <WrappedInvitation @dismiss="mainContent.focus({ preventScroll: true })" />
       <div class="workspace-page pointer-passthrough">
         <slot />
       </div>

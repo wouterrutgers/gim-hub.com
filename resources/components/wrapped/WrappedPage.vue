@@ -1,5 +1,5 @@
 <script setup>
-  import { computed, nextTick, ref, shallowRef, watch } from "vue";
+  import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
   import { useApiStore } from "../../stores/api";
   import { useGroupStore } from "../../stores/group";
   import { useGameDataStore } from "../../stores/game-data";
@@ -7,13 +7,13 @@
   import { getBossIcon } from "../../game/boss-icons";
   import { skillIcons } from "../../game/skill";
   import CachedImage from "../cached-image/CachedImage.vue";
+  import { useWrappedInvitation, wrappedHelm } from "./use-wrapped-invitation";
   import { buildWrapped, wrappedActivityStart } from "./wrapped-data";
   import { compact, date, makeWrappedCard, number, playerColor } from "./wrapped-card";
   import "./wrapped.css";
 
   const chapterNames = ["Overview", "XP", "Skills", "Players", "Activity", "Collection", "Keepsake"];
   const lastChapter = chapterNames.length - 1;
-  const helm = "/item-icons/26156.webp";
   const mapTiles = [52, 51, 50, 49].flatMap(function mapRow(row) {
     return [48, 49, 50, 51].map(function mapTile(column) {
       return `/map-tiles/0_${column}_${row}.webp`;
@@ -24,6 +24,7 @@
   const groupStore = useGroupStore();
   const gameDataStore = useGameDataStore();
   const imageStore = useImageStore();
+  const { dismissInvitation } = useWrappedInvitation();
   const history = shallowRef();
   const activity = shallowRef();
   const historyError = ref(false);
@@ -36,6 +37,8 @@
   const cardAttempt = ref(0);
   let request = 0;
   let touchStart;
+
+  onMounted(dismissInvitation);
 
   const recap = computed(function getRecap() {
     if (!history.value || !groupStore.loaded) {
@@ -290,7 +293,7 @@
       };
 
       try {
-        const blob = await makeWrappedCard({ ...details, helmSource: await imageStore.getImageUrl(helm) });
+        const blob = await makeWrappedCard({ ...details, helmSource: await imageStore.getImageUrl(wrappedHelm) });
 
         if (!cancelled) {
           url = URL.createObjectURL(blob);
@@ -359,7 +362,7 @@
               <CachedImage v-for="tile in mapTiles" :key="tile" :src="tile" alt="" width="256" height="256" />
             </div>
             <div class="wrapped-medallion">
-              <CachedImage :src="helm" alt="" width="72" height="64" />
+              <CachedImage :src="wrappedHelm" alt="" width="72" height="64" />
             </div>
             <span class="wrapped-map-year">{{ year }}</span>
           </div>

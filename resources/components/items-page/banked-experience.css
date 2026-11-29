@@ -27,11 +27,6 @@
   gap: 8px 16px;
 }
 
-.banked-workspace-heading h2 {
-  color: var(--text);
-  font: 30px / 1 var(--font-game);
-}
-
 .banked-workspace-control {
   display: grid;
   align-content: start;
@@ -168,10 +163,6 @@
 }
 
 .banked-experience-total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 7px;
   margin-block: 1px 3px;
 }
 
@@ -179,11 +170,14 @@
   color: var(--text);
   font: clamp(2.125rem, 10cqi, 3.625rem) / 0.96 var(--font-game);
   overflow-wrap: anywhere;
+  vertical-align: -0.125em;
 }
 
 .banked-experience-total span {
+  margin-inline-start: 0.2em;
   color: var(--banked-accent);
   font-weight: bold;
+  white-space: nowrap;
 }
 
 .banked-experience-caption,
@@ -532,6 +526,10 @@
 
 :root.classic-mode .banked-training-summary {
   background: var(--rsbackground);
+}
+
+:root.classic-mode .banked-experience-total span {
+  vertical-align: -0.125em;
 }
 
 @container banked-workspace (inline-size < 40rem) {

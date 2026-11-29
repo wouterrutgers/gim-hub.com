@@ -27,6 +27,37 @@
   gap: 8px 16px;
 }
 
+.banked-heading-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.banked-heading-title .men-button {
+  min-height: var(--banked-control-size);
+}
+
+.items-page-tutorial-window.banked-help-window {
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.items-page-tutorial-window-body.banked-help-body {
+  overscroll-behavior: contain;
+  line-height: 1.55;
+}
+
+.banked-help-instructions {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-inline-start: 1.4em;
+}
+
+.banked-help-body .banked-help-note {
+  margin-bottom: 0;
+  color: var(--muted);
+}
+
 .banked-workspace-control {
   display: grid;
   align-content: start;
@@ -533,6 +564,11 @@
 }
 
 @container banked-workspace (inline-size < 40rem) {
+  .banked-heading-title {
+    justify-content: space-between;
+    inline-size: 100%;
+  }
+
   .banked-workspace {
     grid-template-columns: minmax(0, 1fr);
   }

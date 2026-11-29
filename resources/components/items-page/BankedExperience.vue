@@ -9,6 +9,9 @@
   import { useGameDataStore } from "../../stores/game-data";
   import { useGroupStore, useMemberSkills } from "../../stores/group";
   import CachedImage from "../cached-image/CachedImage.vue";
+  import Modal from "../modal/Modal.vue";
+  import { useModal } from "../modal/use-modal";
+  import BankedExperienceHelpWindow from "./BankedExperienceHelpWindow.vue";
   import BankedTrainingMaterial from "./BankedTrainingMaterial.vue";
   import "./banked-experience.css";
 
@@ -18,6 +21,7 @@
   const loadFailed = ref(false);
   const retrying = ref(false);
   const heading = ref();
+  const { open: helpOpen, openModal: openHelp, closeModal: closeHelp } = useModal();
   const selectedMember = ref("");
   const choices = reactive(new Map());
   const announcement = ref("");
@@ -288,9 +292,16 @@
 
 <template>
   <section class="banked-experience" aria-labelledby="banked-experience-heading">
+    <Modal :open="helpOpen" :component="BankedExperienceHelpWindow" @close="closeHelp" />
     <div class="banked-experience-content">
       <header class="banked-workspace-heading">
-        <h2 id="banked-experience-heading" ref="heading" tabindex="-1">Banked XP</h2>
+        <div class="banked-heading-title">
+          <h2 id="banked-experience-heading" ref="heading" tabindex="-1">Banked XP</h2>
+          <button class="men-button small" type="button" aria-haspopup="dialog" @click="openHelp()">
+            <CachedImage src="/ui/1094-0.png" alt="" width="16" height="16" />
+            Help
+          </button>
+        </div>
         <label v-if="selectedSkill" class="banked-workspace-control banked-supply-select">
           <span>Supplies</span>
           <span class="select-container">

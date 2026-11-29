@@ -3,21 +3,27 @@
   import * as z from "zod/v4";
   import { useApiStore } from "../../stores/api";
   import { useGroupStore } from "../../stores/group";
+  import { usePlayerPreferencesStore } from "../../stores/player-preferences";
   import { useSettingsStore } from "../../stores/settings";
   import { siteThemes } from "../../stores/settings-options";
   import { memberNameSchema } from "../../game/member-name";
   import LoadingScreen from "../loading-screen/LoadingScreen.vue";
+  import PlayerIcon from "../player-icon/PlayerIcon.vue";
   import EditMemberInput from "./EditMemberInput.vue";
   import "./settings.css";
 
   const labels = {
     light: "Light",
     dark: "Dark",
+    browntown: "Browntown",
+    "classic-light": "Classic light",
+    "classic-dark": "Classic dark",
   };
   const MEMBER_COUNT_MAX = 5;
 
   const apiStore = useApiStore();
   const groupStore = useGroupStore();
+  const playerPreferencesStore = usePlayerPreferencesStore();
   const settingsStore = useSettingsStore();
 
   const addMemberInput = ref();
@@ -26,11 +32,26 @@
   const pendingReorder = ref(false);
   const reorderError = ref();
 
+  const usesClassicTheme = computed(function classicThemeIsSelected() {
+    return ["classic-light", "classic-dark"].includes(settingsStore.siteTheme);
+  });
+  const classicSettingsDiffer = computed(function classicSettingsAreDifferent() {
+    return (
+      !settingsStore.showItemOwners || !settingsStore.collapseNavigation || settingsStore.pageBackgroundOpacity !== 90
+    );
+  });
+
   const members = computed(function getMembers() {
     return [...groupStore.memberNames].filter(function excludeSharedMember(member) {
       return member !== "@SHARED";
     });
   });
+
+  function applyClassicSettings() {
+    settingsStore.setShowItemOwners(true);
+    settingsStore.setCollapseNavigation(true);
+    settingsStore.setPageBackgroundOpacity(90);
+  }
 
   async function addMember() {
     if (pendingAddMember.value || !apiStore.client || !addMemberInput.value) {
@@ -91,9 +112,41 @@
 
 <template>
   <div id="settings-page">
+    <div class="settings-player-container group-settings-container rsborder rsbackground">
+      <div class="settings-player-details">
+        <div class="settings-player-heading">
+          <h2>Your player</h2>
+          <span v-if="playerPreferencesStore.selectedMemberName" class="settings-player-name">
+            <PlayerIcon :name="playerPreferencesStore.selectedMemberName" />
+            {{ playerPreferencesStore.selectedMemberName }}
+          </span>
+        </div>
+        <p v-if="apiStore.isDemo" class="settings-description">Preferences apply to this demo visit only.</p>
+        <p v-else class="settings-description">
+          {{
+            playerPreferencesStore.selectedMemberName
+              ? "Your preferences and pinned items sync across devices for this player."
+              : "Choose your player to sync your preferences and pinned items across devices."
+          }}
+        </p>
+      </div>
+      <button
+        v-if="!apiStore.isDemo"
+        type="button"
+        class="settings-change-player men-button button-primary"
+        :disabled="playerPreferencesStore.members.length === 0"
+        aria-haspopup="dialog"
+        aria-controls="player-chooser-window"
+        :aria-expanded="playerPreferencesStore.chooserOpen"
+        @click="playerPreferencesStore.openChooser()"
+      >
+        {{ playerPreferencesStore.selectedMemberName ? "Change player" : "Choose your player" }}
+      </button>
+    </div>
+
     <div class="group-settings-container rsborder rsbackground">
-      <h2>Member settings</h2>
-      <div>These <span class="emphasize">do</span> need to match the in-game names.</div>
+      <h2>Your members</h2>
+      <p class="settings-description">Display names must match your members' exact names in OSRS.</p>
       <div v-for="(member, index) in members" :key="`edit-member-${member}`" class="group-settings-member-row">
         <EditMemberInput :member="member" />
         <div class="group-settings-member-order" role="group" :aria-label="`Order ${member}`">
@@ -103,7 +156,7 @@
             :aria-label="`Move ${member} up`"
             @click="moveMember(index, -1)"
           >
-            ▲
+            <span class="chevron chevron-up" aria-hidden="true" />
           </button>
           <button
             class="men-button small"
@@ -111,7 +164,7 @@
             :aria-label="`Move ${member} down`"
             @click="moveMember(index, 1)"
           >
-            ▼
+            <span class="chevron" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -143,7 +196,7 @@
     </div>
 
     <div class="group-settings-container rsborder rsbackground">
-      <h2>Appearance settings</h2>
+      <h2>Your preferences</h2>
       <fieldset>
         <legend>Player panels</legend>
         <fieldset class="setting-group">
@@ -202,10 +255,45 @@
             :id="`style-${theme}`"
             :value="theme"
             type="radio"
+            name="site-theme"
             :checked="settingsStore.siteTheme === theme"
             @change="settingsStore.setSiteTheme(theme)"
           />
           <label :for="`style-${theme}`">{{ labels[theme] }}</label>
+        </div>
+        <div aria-live="polite">
+          <div v-if="usesClassicTheme" class="settings-classic-offer rsborder-tiny">
+            <h3>Make it feel more like the old theme?</h3>
+            <p id="classic-settings-description" class="settings-description">
+              Use detailed items, collapse the desktop navigation, and set background opacity to 90%.
+            </p>
+            <div class="settings-classic-offer-actions">
+              <button
+                type="button"
+                class="men-button"
+                aria-describedby="classic-settings-description"
+                :disabled="!classicSettingsDiffer"
+                @click="applyClassicSettings"
+              >
+                {{ classicSettingsDiffer ? "Apply classic settings" : "Classic settings applied" }}
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-page-range-item">
+          <label for="page-background-opacity-input">Background opacity</label>
+          <div class="settings-page-range-control">
+            <input
+              id="page-background-opacity-input"
+              type="range"
+              min="0"
+              max="100"
+              :value="settingsStore.pageBackgroundOpacity"
+              @input="settingsStore.previewPageBackgroundOpacity($event.target.valueAsNumber)"
+              @change="settingsStore.setPageBackgroundOpacity($event.target.valueAsNumber)"
+            />
+            <output for="page-background-opacity-input">{{ settingsStore.pageBackgroundOpacity }}%</output>
+          </div>
         </div>
       </fieldset>
     </div>

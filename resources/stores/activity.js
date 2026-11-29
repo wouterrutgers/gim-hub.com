@@ -1,8 +1,7 @@
 import { computed, ref, shallowRef, watch } from "vue";
 import { defineStore } from "pinia";
 import { useApiStore } from "./api";
-
-const RETENTION_MILLISECONDS = 30 * 24 * 60 * 60 * 1000;
+import { activityWeek } from "../game/activity";
 
 export const useActivityStore = defineStore("activity", function createActivityStore() {
   const apiStore = useApiStore();
@@ -10,6 +9,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
   const loaded = ref(false);
   const olderCursor = ref();
   const loadingOlder = ref(false);
+  const olderError = ref(false);
   const entries = computed(function sortedEntries() {
     return [...records.value.values()].sort(function chronologicalOrder(left, right) {
       return right.started_at - left.started_at || right.id - left.id;
@@ -27,8 +27,18 @@ export const useActivityStore = defineStore("activity", function createActivityS
       }
     }
 
+    const archivedWeeks = new Set(
+      [...next.values()]
+        .filter(function weekly(entry) {
+          return entry.is_weekly;
+        })
+        .map(function week(entry) {
+          return `${entry.member_id}:${entry.started_at}`;
+        }),
+    );
+
     for (const [identifier, entry] of next) {
-      if (entry.occurred_at < Date.now() - RETENTION_MILLISECONDS) {
+      if (!entry.is_weekly && archivedWeeks.has(`${entry.member_id}:${activityWeek(entry.occurred_at)}`)) {
         next.delete(identifier);
       }
     }
@@ -43,6 +53,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
 
     const client = apiStore.client;
     loadingOlder.value = true;
+    olderError.value = false;
 
     try {
       const response = await client.fetchActivity({ cursor: olderCursor.value });
@@ -54,6 +65,10 @@ export const useActivityStore = defineStore("activity", function createActivityS
       mergeEntries(response.entries);
       olderCursor.value = response.older_cursor;
     } catch (reason) {
+      if (apiStore.client === client) {
+        olderError.value = true;
+      }
+
       console.error("Failed to fetch earlier group activity", reason);
     } finally {
       if (apiStore.client === client) {
@@ -71,6 +86,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
       loaded.value = false;
       olderCursor.value = undefined;
       loadingOlder.value = false;
+      olderError.value = false;
 
       if (!client) {
         return;
@@ -117,6 +133,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
     loaded,
     olderCursor,
     loadingOlder,
+    olderError,
     mergeEntries,
     loadOlder,
   };

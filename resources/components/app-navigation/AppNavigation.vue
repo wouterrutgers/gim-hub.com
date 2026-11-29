@@ -1,10 +1,13 @@
 <script setup>
-  import { ref } from "vue";
+  import { computed, onBeforeUnmount, onMounted, ref } from "vue";
   import { useRoute } from "vue-router";
   import { useSettingsStore } from "../../stores/settings";
   import AppLink from "../app-link/AppLink.vue";
   import CachedImage from "../cached-image/CachedImage.vue";
   import GroupSwitcher from "../group-switcher/GroupSwitcher.vue";
+  import Modal from "../modal/Modal.vue";
+  import { useModal } from "../modal/use-modal";
+  import DonateWindow from "./DonateWindow.vue";
   import "./app-navigation.css";
 
   const props = defineProps({
@@ -13,137 +16,213 @@
 
   const route = useRoute();
   const settingsStore = useSettingsStore();
-  const moreMenu = ref(null);
+  const windowWidth = ref(window.innerWidth);
+  const windowHeight = ref(window.innerHeight);
+  const moreMenu = ref();
+  const moreToggle = ref();
+  const moreOpen = ref(false);
+  const { open: modalOpen, openModal, closeModal } = useModal();
+
+  const navigationCollapsed = computed(function isNavigationCollapsed() {
+    return windowWidth.value >= 768 && windowHeight.value > 500 && settingsStore.collapseNavigation;
+  });
 
   const primaryLinks = [
-    { label: "Items", href: "/group/items" },
-    { label: "Map", href: "/group/map" },
-    { label: "History", href: "/group/history" },
+    { label: "Group items", shortLabel: "Items", href: "/group/items", icon: "/ui/777-0.png" },
+    { label: "World map", shortLabel: "Map", href: "/group/map", icon: "/ui/world-map.png" },
+    { label: "Skill history", shortLabel: "History", href: "/group/history", icon: "/ui/3579-0.png" },
+    { label: "Activity", shortLabel: "Activity", href: "/group/activity", icon: "/ui/776-0.png" },
+    { label: "Members", shortLabel: "Members", href: "/group/panels", icon: "/ui/friends-list.png" },
   ];
 
   const secondaryLinks = [
-    { label: "Wrapped", href: "/group/wrapped" },
-    { label: "Panels", href: "/group/panels" },
-    { label: "Settings", href: "/group/settings" },
-  ];
-
-  const communityLinks = [
-    {
-      label: "Discord",
-      href: "https://discord.gg/ZwzW6yYD8V",
-      imageSource: "/images/discord-light.webp",
-    },
-    {
-      label: "GitHub",
-      href: "https://github.com/wouterrutgers/gim-hub.com",
-      imageSource: "/images/github-light.webp",
-    },
+    { label: "Wrapped", href: "/group/wrapped", icon: "/item-icons/26156.webp" },
+    { label: "Settings", href: "/group/settings", icon: "/ui/785-0.png" },
+    { label: "Plugin setup", href: "/group/setup-instructions", icon: "/ui/1094-0.png" },
+    { label: "What's new", href: "/changelog", icon: "/item-icons/11169.webp" },
   ];
 
   function closeMoreOnOutsideClick(event) {
-    if (!moreMenu.value.contains(event.target)) {
-      moreMenu.value.open = false;
+    if (moreOpen.value && !moreMenu.value.contains(event.target)) {
+      moreOpen.value = false;
     }
   }
+
+  function closeMoreOnFocusOut(event) {
+    if (event.relatedTarget && !moreMenu.value.contains(event.relatedTarget)) {
+      moreOpen.value = false;
+    }
+  }
+
+  function closeMore() {
+    moreOpen.value = false;
+    moreToggle.value.focus();
+  }
+
+  function closeMoreOnEscape(event) {
+    if (!moreOpen.value) {
+      return;
+    }
+
+    event.stopPropagation();
+    closeMore();
+  }
+
+  function openSupportFromMore() {
+    closeMore();
+    openModal();
+  }
+
+  function updateWindowSize() {
+    windowWidth.value = window.innerWidth;
+    windowHeight.value = window.innerHeight;
+  }
+
+  onMounted(function listenForOutsidePointer() {
+    document.addEventListener("pointerdown", closeMoreOnOutsideClick);
+    window.addEventListener("resize", updateWindowSize);
+  });
+
+  onBeforeUnmount(function removeOutsidePointerListener() {
+    document.removeEventListener("pointerdown", closeMoreOnOutsideClick);
+    window.removeEventListener("resize", updateWindowSize);
+  });
 </script>
 
 <template>
-  <div id="app-navigation" class="rsborder-tiny rsbackground">
-    <GroupSwitcher :group-name="props.groupName" />
+  <Modal :open="modalOpen" :component="DonateWindow" @close="closeModal" />
+
+  <aside id="app-navigation" :class="{ 'navigation-collapsed': navigationCollapsed }">
+    <div class="nav-header">
+      <RouterLink to="/group/items" class="brand" aria-label="GIM hub home">
+        <CachedImage class="brand-logo" src="/images/logo-quarter.webp" alt="GIM hub" />
+      </RouterLink>
+      <button
+        type="button"
+        class="nav-collapse-toggle"
+        :aria-label="navigationCollapsed ? 'Expand menu' : 'Collapse menu'"
+        :data-tooltip="navigationCollapsed ? 'Expand menu' : 'Collapse menu'"
+        :aria-expanded="!navigationCollapsed"
+        aria-controls="app-navigation-nav"
+        @click="settingsStore.setCollapseNavigation(!settingsStore.collapseNavigation)"
+      >
+        <span class="chevron" :class="navigationCollapsed ? 'chevron-right' : 'chevron-left'" aria-hidden="true" />
+      </button>
+    </div>
+    <div class="nav-group">
+      <h2 class="nav-section-label">Group</h2>
+      <GroupSwitcher
+        :group-name="props.groupName"
+        :title="navigationCollapsed ? `Switch group: ${props.groupName}` : undefined"
+      />
+    </div>
     <nav id="app-navigation-nav" aria-label="Group navigation">
       <div class="nav-main-links">
-        <AppLink v-for="link in primaryLinks" :key="link.href" :href="link.href" :selected="route.path === link.href">
-          {{ link.label }}
-        </AppLink>
-        <AppLink href="/group/activity" :selected="route.path === '/group/activity'" class="nav-activity-link">
-          Activity
+        <AppLink
+          v-for="link in primaryLinks"
+          :key="link.href"
+          :href="link.href"
+          :selected="route.path === link.href"
+          :aria-label="link.label"
+          :data-tooltip="navigationCollapsed ? link.label : undefined"
+        >
+          <CachedImage alt="" :src="link.icon" width="20" height="20" />
+          <span class="nav-label-full">{{ link.label }}</span>
+          <span class="nav-label-short">{{ link.shortLabel }}</span>
         </AppLink>
       </div>
-
-      <div class="nav-right-links">
-        <div class="nav-secondary-links">
+      <div ref="moreMenu" class="nav-mobile-more" @focusout="closeMoreOnFocusOut" @keydown.esc="closeMoreOnEscape">
+        <button
+          ref="moreToggle"
+          type="button"
+          class="nav-mobile-more-toggle"
+          aria-controls="app-navigation-more"
+          :aria-expanded="moreOpen"
+          :class="{
+            active: secondaryLinks.some(function isCurrentLink(link) {
+              return route.path === link.href;
+            }),
+          }"
+          @click="moreOpen = !moreOpen"
+        >
+          More <span class="chevron" aria-hidden="true" />
+        </button>
+        <div v-show="moreOpen" id="app-navigation-more" class="nav-mobile-menu rsborder rsbackground">
           <AppLink
             v-for="link in secondaryLinks"
             :key="link.href"
             :href="link.href"
             :selected="route.path === link.href"
-            class="nav-utility"
+            @click="closeMore"
           >
             {{ link.label }}
           </AppLink>
-        </div>
-
-        <details
-          ref="moreMenu"
-          class="nav-more"
-          @mousedown.window="closeMoreOnOutsideClick"
-          @keydown.esc="moreMenu.open = false"
-        >
-          <summary
-            :class="[
-              'men-button',
-              'nav-utility',
-              { active: route.path === '/changelog' || route.path === '/group/setup-instructions' },
-            ]"
+          <a
+            href="https://discord.gg/ZwzW6yYD8V"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="app-link men-button"
+            @click="closeMore"
           >
-            More <span aria-hidden="true">▾</span>
-          </summary>
-          <div class="nav-more-menu rsborder rsbackground" @click="moreMenu.open = false">
-            <div class="nav-more-secondary">
-              <AppLink
-                v-for="link in secondaryLinks"
-                :key="link.href"
-                :href="link.href"
-                :selected="route.path === link.href"
-              >
-                {{ link.label }}
-              </AppLink>
-            </div>
-            <AppLink href="/group/setup-instructions" :selected="route.path === '/group/setup-instructions'">
-              Setup
-            </AppLink>
-            <AppLink href="/changelog" :selected="route.path === '/changelog'">Changelog</AppLink>
-          </div>
-        </details>
+            Discord
+          </a>
+          <button class="app-link men-button" type="button" aria-haspopup="dialog" @click="openSupportFromMore">
+            <CachedImage class="nav-support-heart" src="/ui/203-0.png" alt="" width="16" height="14" />
+            Support the hub
+          </button>
+        </div>
+      </div>
+      <div class="nav-secondary-links">
+        <h2 class="nav-section-label">Tools</h2>
+        <AppLink
+          v-for="link in secondaryLinks"
+          :key="link.href"
+          :href="link.href"
+          :selected="route.path === link.href"
+          :aria-label="link.label"
+          :data-tooltip="navigationCollapsed ? link.label : undefined"
+        >
+          <CachedImage class="nav-tool-icon" :src="link.icon" alt="" width="20" height="20" />
+          <span class="nav-label-full">{{ link.label }}</span>
+        </AppLink>
       </div>
     </nav>
-
-    <nav class="nav-community-links" aria-label="Community and activity">
-      <a
-        v-for="link in communityLinks"
-        :key="link.href"
-        :href="link.href"
-        :aria-label="link.label"
-        :data-tooltip="link.label"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="app-link men-button nav-community-link"
-      >
-        <CachedImage alt="" :src="link.imageSource" height="20" />
-      </a>
+    <div class="nav-footer">
       <button
-        v-if="route.path !== '/group/panels' && route.path !== '/group/activity' && !settingsStore.showActivitySidebar"
-        class="activity-restore app-link men-button nav-community-link"
         type="button"
-        aria-label="Show activity"
-        data-tooltip="Show activity"
-        aria-controls="group-activity-sidebar"
-        aria-expanded="false"
-        @click="settingsStore.setShowActivitySidebar(true)"
+        class="nav-support"
+        aria-haspopup="dialog"
+        aria-controls="donate-window"
+        aria-label="Support the hub"
+        :data-tooltip="navigationCollapsed ? 'Support the hub' : undefined"
+        :aria-expanded="modalOpen"
+        @click="openModal()"
       >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="18" height="16" rx="2" />
-          <path d="M15 4v16M6 12h6m-3-3 3 3-3 3" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <CachedImage class="nav-support-heart" src="/ui/203-0.png" alt="" width="16" height="14" />
+        <span class="nav-label-full">Support the hub</span>
       </button>
-    </nav>
-  </div>
+      <div class="nav-community-links">
+        <a
+          href="https://discord.gg/ZwzW6yYD8V"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Discord"
+          :data-tooltip="navigationCollapsed ? 'Discord' : undefined"
+        >
+          <CachedImage class="nav-community-icon" src="/images/discord-light.webp" alt="" width="20" height="20" />
+          <span class="nav-label-full">Discord</span>
+        </a>
+        <a
+          href="https://github.com/wouterrutgers/gim-hub.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="GitHub"
+          :data-tooltip="navigationCollapsed ? 'GitHub' : undefined"
+        >
+          <CachedImage class="nav-community-icon" src="/images/github-light.webp" alt="" width="20" height="20" />
+          <span class="nav-label-full">GitHub</span>
+        </a>
+      </div>
+    </div>
+  </aside>
 </template>

@@ -8,6 +8,7 @@ const itemDataSchema = z
       name: z.string(),
       highalch: z.uint32(),
       alchable: z.boolean(),
+      lastManStanding: z.literal(true).optional(),
       stacks: z
         .array(z.tuple([z.uint32(), z.uint32()]))
         .min(1)
@@ -68,6 +69,10 @@ export async function fetchItemTags() {
   const data = await fetchVersionedData("/data/item_tags.json");
 
   return itemTagsSchema.parseAsync(data);
+}
+
+export function itemWikiUrl(itemId) {
+  return `https://oldschool.runescape.wiki/w/Special:Lookup?type=item&id=${itemId}`;
 }
 
 export function quantityColor(quantity) {

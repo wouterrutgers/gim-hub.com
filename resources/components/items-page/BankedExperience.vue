@@ -1,0 +1,551 @@
+<script setup>
+  import { computed, nextTick, reactive, ref, shallowRef, watch } from "vue";
+  import { fetchVersionedData } from "../../api/fetch-versioned-data";
+  import { useLocalStorage } from "../../composables/local-storage";
+  import { applyTrainingOptions, outfitPieces, trainingGear } from "../../game/banked-experience-options";
+  import { bankedSupplies, calculateSkillExperience } from "../../game/banked-experience";
+  import { composeItemIconHref } from "../../game/items";
+  import { decomposeExperience, skillIcons, skills } from "../../game/skill";
+  import { useGameDataStore } from "../../stores/game-data";
+  import { useGroupStore, useMemberSkills } from "../../stores/group";
+  import CachedImage from "../cached-image/CachedImage.vue";
+  import Modal from "../modal/Modal.vue";
+  import { useModal } from "../modal/use-modal";
+  import BankedExperienceHelpWindow from "./BankedExperienceHelpWindow.vue";
+  import BankedTrainingMaterial from "./BankedTrainingMaterial.vue";
+  import "./banked-experience.css";
+
+  const groupStore = useGroupStore();
+  const gameDataStore = useGameDataStore();
+  const catalogue = shallowRef();
+  const loadFailed = ref(false);
+  const retrying = ref(false);
+  const heading = ref();
+  const { open: helpOpen, openModal: openHelp, closeModal: closeHelp } = useModal();
+  const selectedMember = ref("");
+  const choices = reactive(new Map());
+  const announcement = ref("");
+  const experienceFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+  const [rememberedSkill, setRememberedSkill] = useLocalStorage({
+    key: "banked-experience-skill",
+    validator: (value) => (skills.includes(value) ? value : undefined),
+  });
+  const [altar, setAltar] = useLocalStorage({
+    key: "banked-experience-bone-altar",
+    defaultValue: "gilded",
+    validator: (value) => (["gilded", "wilderness", "ectofuntus", "sinister"].includes(value) ? value : undefined),
+  });
+  const [plankMethod, setPlankMethod] = useLocalStorage({
+    key: "banked-experience-plank-method",
+    defaultValue: "sawmill",
+    validator: (value) => (["sawmill", "plank-make"].includes(value) ? value : undefined),
+  });
+  const [zealotPieces, setZealotPieces] = useLocalStorage({
+    key: "banked-experience-zealot-pieces",
+    defaultValue: 0,
+    validator: (value) => (/^[0-4]$/.test(value) ? Number(value) : undefined),
+  });
+  const [gear, setGear] = useLocalStorage({
+    key: "banked-experience-gear",
+    defaultValue: [],
+    validator: (value) => value?.split(",").filter((skill) => Object.hasOwn(trainingGear, skill)),
+  });
+  const [respectLevels, setRespectLevels] = useLocalStorage({
+    key: "banked-experience-respect-levels",
+    validator: (value) => value !== "false",
+  });
+  const [demonicOffering, setDemonicOffering] = useLocalStorage({
+    key: "banked-experience-demonic-offering",
+    validator: (value) => value === "true",
+  });
+  const [includeOutputs, setIncludeOutputs] = useLocalStorage({
+    key: "banked-experience-include-outputs",
+    validator: (value) => value !== "false",
+  });
+  const [boost, setBoost] = useLocalStorage({
+    key: "banked-experience-boost",
+    defaultValue: 0,
+    validator: (value) => (/^\d{1,2}$/.test(value) ? Number(value) : undefined),
+  });
+  const [outfits, setOutfits] = useLocalStorage({
+    key: "banked-experience-outfits",
+    defaultValue: {},
+    validator: readSavedSelections,
+  });
+  const [ignored, setIgnored] = useLocalStorage({
+    key: "banked-experience-excluded-materials",
+    defaultValue: {},
+    validator: readSavedSelections,
+  });
+  const excluded = computed(() =>
+    Object.fromEntries(Object.entries(ignored.value).map(([skill, ids]) => [skill, new Set(ids)])),
+  );
+  const trainingCatalogue = computed(function configureTrainingCatalogue() {
+    return (
+      catalogue.value &&
+      applyTrainingOptions(catalogue.value.recipes, {
+        altar: altar.value,
+        zealotPieces: zealotPieces.value,
+        gear: gear.value,
+        outfits: outfits.value,
+        demonicOffering: demonicOffering.value,
+      })
+    );
+  });
+
+  const memberNames = computed(() => [...groupStore.memberNames].filter((name) => name !== "@SHARED"));
+  const member = computed(() => (memberNames.value.includes(selectedMember.value) ? selectedMember.value : ""));
+  const memberSkills = useMemberSkills(() => member.value);
+  const supplies = computed(() => bankedSupplies(groupStore.items, member.value, catalogue.value?.aliases));
+  const memberLevels = computed(() =>
+    Object.fromEntries(
+      Object.entries(memberSkills.value ?? {}).map(([skill, experience]) => [
+        skill,
+        decomposeExperience(experience).levelReal,
+      ]),
+    ),
+  );
+  const estimates = computed(function calculateEstimates() {
+    if (!groupStore.loaded || !trainingCatalogue.value) {
+      return [];
+    }
+
+    return Object.entries(trainingCatalogue.value).map(function estimateSkill([skill, methods]) {
+      const currentExperience = memberSkills.value?.[skill];
+      const current = currentExperience === undefined ? undefined : decomposeExperience(currentExperience);
+      const estimate = calculateSkillExperience(supplies.value, methods, {
+        choices: choices.get(skill),
+        level: respectLevels.value ? current?.levelReal : undefined,
+        levels: respectLevels.value ? memberLevels.value : undefined,
+        boost: boost.value,
+        plankMethod: plankMethod.value,
+        includeOutputs: includeOutputs.value,
+        excluded: excluded.value[skill],
+      });
+
+      return {
+        skill,
+        ...estimate,
+        level: current?.levelReal,
+        projected: current && decomposeExperience(currentExperience + estimate.total).levelReal,
+        nextLevel: current && current.levelReal < 99 ? current.xpMilestoneOfNext - currentExperience : undefined,
+      };
+    });
+  });
+  const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
+  const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
+
+  const activeOutfit = computed(function selectedOutfit() {
+    const skill = selectedSkill.value?.skill;
+
+    return outfits.value[skill] ?? (gear.value.includes(skill) ? outfitPieces.map(({ name }) => name) : []);
+  });
+
+  watch(estimates, function selectInitialSkill(availableSkills) {
+    if (!availableSkills.length || selectedSkill.value) {
+      return;
+    }
+
+    const firstSkill = availableSkills.reduce((best, entry) => (entry.total > best.total ? entry : best));
+    setRememberedSkill(firstSkill.skill);
+  });
+
+  async function loadMethods() {
+    try {
+      catalogue.value = await fetchVersionedData("/data/banked_experience.json");
+      loadFailed.value = false;
+    } catch (error) {
+      loadFailed.value = true;
+      console.error("Could not load banked XP methods", error);
+    }
+  }
+
+  async function retryMethods() {
+    if (retrying.value) {
+      return;
+    }
+
+    retrying.value = true;
+    await loadMethods();
+    retrying.value = false;
+
+    if (!loadFailed.value) {
+      await nextTick();
+      heading.value?.focus();
+    }
+  }
+
+  function storedItemName(itemId) {
+    return gameDataStore.gameData.items.get(itemId).name;
+  }
+
+  function itemName(itemId) {
+    return catalogue.value.stockLabels?.[itemId] ?? storedItemName(itemId);
+  }
+
+  function itemIcon(itemId) {
+    return composeItemIconHref({ itemID: itemId, quantity: 1 }, gameDataStore.gameData.items.get(itemId));
+  }
+
+  function selectSkill(skill) {
+    setRememberedSkill(skill);
+    announceTrainingTotal();
+  }
+
+  function chooseMethod(itemId, methodIndex) {
+    const { skill } = selectedSkill.value;
+
+    if (methodIndex === undefined) {
+      choices.get(skill)?.delete(itemId);
+      announceTrainingTotal();
+
+      return;
+    }
+
+    if (!choices.has(skill)) {
+      choices.set(skill, new Map());
+    }
+
+    choices.get(skill).set(itemId, methodIndex);
+    const updatedRow = selectedSkill.value.rows.find((row) => row.itemId === itemId);
+    announceTrainingTotal(`${updatedRow.method.name} gives ${experienceFormat.format(updatedRow.experience)} XP. `);
+  }
+
+  function announceTrainingTotal(methodSummary = "") {
+    const { skill, total } = selectedSkill.value;
+    announcement.value = `${methodSummary}${experienceFormat.format(total)} banked XP in ${skill}.`;
+  }
+
+  function updateTrainingOption(setValue, value) {
+    setValue(value);
+    announceTrainingTotal();
+  }
+
+  function readSavedSelections(value) {
+    if (!value) {
+      return undefined;
+    }
+
+    try {
+      const parsed = JSON.parse(value);
+
+      return Object.fromEntries(
+        Object.entries(parsed).filter(([skill, entries]) => skills.includes(skill) && Array.isArray(entries)),
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
+  function changeGear(event) {
+    const { skill } = selectedSkill.value;
+
+    if (activeGear.value.outfit) {
+      saveOutfit(event.target.checked ? outfitPieces.map(({ name }) => name) : []);
+
+      return;
+    }
+
+    const updatedGear = event.target.checked ? [...gear.value, skill] : gear.value.filter((name) => name !== skill);
+    updateTrainingOption(setGear, updatedGear.join(","));
+  }
+
+  function saveOutfit(pieces) {
+    updateTrainingOption(setOutfits, JSON.stringify({ ...outfits.value, [selectedSkill.value.skill]: pieces }));
+  }
+
+  function changeOutfitPiece(name) {
+    saveOutfit(
+      activeOutfit.value.includes(name)
+        ? activeOutfit.value.filter((piece) => piece !== name)
+        : [...activeOutfit.value, name],
+    );
+  }
+
+  function toggleExcluded(itemId) {
+    const { skill } = selectedSkill.value;
+    const items = new Set(ignored.value[skill]);
+
+    if (items.has(itemId)) {
+      items.delete(itemId);
+    } else {
+      items.add(itemId);
+    }
+
+    updateTrainingOption(setIgnored, JSON.stringify({ ...ignored.value, [skill]: [...items] }));
+  }
+
+  function changeBoost(event) {
+    if (event.target.reportValidity()) {
+      updateTrainingOption(setBoost, event.target.valueAsNumber);
+    }
+  }
+
+  void loadMethods();
+</script>
+
+<template>
+  <section class="banked-experience" aria-labelledby="banked-experience-heading">
+    <Modal :open="helpOpen" :component="BankedExperienceHelpWindow" @close="closeHelp" />
+    <div class="banked-experience-content">
+      <header class="banked-workspace-heading">
+        <div class="banked-heading-title">
+          <h2 id="banked-experience-heading" ref="heading" tabindex="-1">Banked XP</h2>
+          <button class="men-button small" type="button" aria-haspopup="dialog" @click="openHelp()">
+            <CachedImage src="/ui/1094-0.png" alt="" width="16" height="16" />
+            Help
+          </button>
+        </div>
+        <label v-if="selectedSkill" class="banked-workspace-control banked-supply-select">
+          <span>Supplies</span>
+          <span class="select-container">
+            <select :value="member" @change="selectedMember = $event.target.value">
+              <option value="">All group supplies</option>
+              <option v-for="name in memberNames" :key="name">{{ name }}</option>
+            </select>
+          </span>
+        </label>
+      </header>
+
+      <div v-if="loadFailed" class="banked-experience-status">
+        <span role="status">{{ retrying ? "Loading training methods…" : "Could not load the training methods." }}</span>
+        <button class="men-button" type="button" :aria-disabled="retrying" @click="retryMethods">Retry</button>
+      </div>
+      <p v-else-if="groupStore.syncError" class="banked-experience-status" role="status">
+        {{
+          selectedSkill
+            ? "Group sync paused. Showing the latest available estimate."
+            : "Waiting to sync group supplies…"
+        }}
+      </p>
+      <p v-else-if="!selectedSkill" class="banked-experience-status" role="status">Calculating banked XP…</p>
+
+      <div v-if="selectedSkill" class="banked-workspace">
+        <label class="banked-workspace-control banked-skill-select">
+          <span>Skill</span>
+          <span class="select-container">
+            <select :value="selectedSkill.skill" @change="selectSkill($event.target.value)">
+              <option v-for="{ skill } in estimates" :key="skill">{{ skill }}</option>
+            </select>
+          </span>
+        </label>
+
+        <div class="banked-skill-picker" role="group" aria-labelledby="banked-skills-heading">
+          <h3 id="banked-skills-heading">Skills</h3>
+          <button
+            v-for="{ skill, total } in estimates"
+            :key="skill"
+            class="banked-skill-choice"
+            type="button"
+            :aria-pressed="skill === selectedSkill.skill"
+            @click="selectSkill(skill)"
+          >
+            <CachedImage :src="skillIcons[skill]" alt="" width="21" height="21" />
+            <span>{{ skill }}</span>
+            <small>{{ experienceFormat.format(total) }} XP</small>
+          </button>
+        </div>
+
+        <section class="banked-training" aria-labelledby="banked-training-skill">
+          <div class="banked-training-summary">
+            <div class="banked-training-score">
+              <span class="banked-skill-emblem">
+                <CachedImage :src="skillIcons[selectedSkill.skill]" alt="" width="36" height="36" />
+              </span>
+              <div class="banked-training-score-text">
+                <h3 id="banked-training-skill">{{ selectedSkill.skill }}</h3>
+                <p class="banked-experience-total">
+                  <strong>{{ experienceFormat.format(selectedSkill.total) }}</strong> <span>banked XP</span>
+                </p>
+                <p v-if="!member" class="banked-experience-caption">Assumes the required skill levels.</p>
+                <p v-else-if="selectedSkill.level === undefined" class="banked-experience-caption">
+                  Waiting for this player's skill levels.
+                </p>
+              </div>
+              <div v-if="selectedSkill.level !== undefined" class="banked-training-level">
+                <p class="banked-training-level-value">
+                  <strong>Level {{ selectedSkill.level }}</strong>
+                  <template v-if="selectedSkill.projected > selectedSkill.level">
+                    <span aria-hidden="true">→</span>
+                    <strong class="banked-projected-level">
+                      <span class="banked-visually-hidden">Projected level</span>
+                      {{ selectedSkill.projected }}
+                    </strong>
+                  </template>
+                </p>
+                <span v-if="selectedSkill.nextLevel !== undefined" class="banked-experience-caption">
+                  {{ experienceFormat.format(selectedSkill.nextLevel) }} XP to level {{ selectedSkill.level + 1 }}
+                </span>
+              </div>
+            </div>
+            <div
+              v-if="selectedSkill.skill === 'Prayer' || activeGear || selectedSkill.level !== undefined"
+              class="banked-training-options"
+            >
+              <label
+                v-if="selectedSkill.skill === 'Construction'"
+                class="banked-workspace-control"
+                for="banked-plank-method"
+              >
+                <span>Make planks with</span>
+                <span class="select-container">
+                  <select
+                    id="banked-plank-method"
+                    name="plank-method"
+                    :value="plankMethod"
+                    @change="updateTrainingOption(setPlankMethod, $event.target.value)"
+                  >
+                    <option value="sawmill">Sawmill</option>
+                    <option value="plank-make">Plank Make</option>
+                  </select>
+                </span>
+              </label>
+              <div v-if="selectedSkill.skill === 'Prayer'" class="banked-prayer-selectors">
+                <label class="banked-workspace-control">
+                  <span>Bone offering</span>
+                  <span class="select-container">
+                    <select :value="altar" @change="updateTrainingOption(setAltar, $event.target.value)">
+                      <option value="gilded">Lit gilded altar</option>
+                      <option value="wilderness">Wilderness altar</option>
+                      <option value="ectofuntus">Ectofuntus</option>
+                      <option value="sinister">Sinister Offering</option>
+                    </select>
+                  </span>
+                </label>
+                <label class="banked-workspace-control">
+                  <span>Zealot's robes</span>
+                  <span class="select-container">
+                    <select :value="zealotPieces" @change="updateTrainingOption(setZealotPieces, $event.target.value)">
+                      <option value="0">None</option>
+                      <option value="1">1 piece</option>
+                      <option value="2">2 pieces</option>
+                      <option value="3">3 pieces</option>
+                      <option value="4">Full set</option>
+                    </select>
+                  </span>
+                </label>
+                <label class="banked-training-checkbox">
+                  <input
+                    type="checkbox"
+                    :checked="demonicOffering"
+                    :aria-describedby="demonicOffering ? 'banked-demonic-offering-help' : undefined"
+                    @change="updateTrainingOption(setDemonicOffering, $event.target.checked)"
+                  />
+                  Demonic Offering
+                </label>
+                <p v-if="altar === 'wilderness'" class="banked-experience-caption">
+                  The altar saves bones 50% of the time. XP is shown as an average.
+                </p>
+                <p v-else-if="altar === 'ectofuntus'" class="banked-experience-caption">
+                  The Ectofuntus uses one bucket of slime per offering.
+                </p>
+                <p v-else-if="altar === 'sinister'" class="banked-experience-caption">
+                  Requires 92 Magic, a blood rune and a wrath rune per cast.
+                </p>
+                <p v-if="demonicOffering" id="banked-demonic-offering-help" class="banked-experience-caption">
+                  Requires 84 Magic, a soul rune and a wrath rune per cast.
+                </p>
+              </div>
+              <div v-else-if="activeGear" class="banked-training-gear">
+                <label class="banked-training-checkbox">
+                  <input
+                    type="checkbox"
+                    :checked="
+                      activeGear.outfit
+                        ? activeOutfit.length === outfitPieces.length
+                        : gear.includes(selectedSkill.skill)
+                    "
+                    aria-describedby="banked-training-gear-help"
+                    @change="changeGear"
+                  />
+                  {{ activeGear.label }}
+                </label>
+                <p id="banked-training-gear-help" class="banked-experience-caption">
+                  {{ activeGear.help }}
+                </p>
+                <details v-if="activeGear.outfit" class="banked-outfit-pieces">
+                  <summary>Outfit pieces</summary>
+                  <div>
+                    <label v-for="piece in outfitPieces" :key="piece.name" class="banked-training-checkbox">
+                      <input
+                        type="checkbox"
+                        :checked="activeOutfit.includes(piece.name)"
+                        @change="changeOutfitPiece(piece.name)"
+                      />
+                      {{ piece.name }} ({{ piece.bonus / 10 }}%)
+                    </label>
+                  </div>
+                </details>
+              </div>
+              <label v-if="selectedSkill.level !== undefined" class="banked-training-checkbox">
+                <input
+                  type="checkbox"
+                  :checked="respectLevels"
+                  @change="updateTrainingOption(setRespectLevels, $event.target.checked)"
+                />
+                Respect current level
+              </label>
+            </div>
+            <details class="banked-calculation-options">
+              <summary>Calculation options</summary>
+              <div class="banked-calculation-fields">
+                <label v-if="member" class="banked-number-field">
+                  <span>Temporary skill boost</span>
+                  <input
+                    type="number"
+                    name="temporary-level-boost"
+                    min="0"
+                    max="99"
+                    step="1"
+                    required
+                    :value="boost"
+                    @change="changeBoost"
+                  />
+                </label>
+                <label class="banked-training-checkbox">
+                  <input
+                    type="checkbox"
+                    :checked="includeOutputs"
+                    @change="updateTrainingOption(setIncludeOutputs, $event.target.checked)"
+                  />
+                  Include items made in this plan
+                </label>
+              </div>
+            </details>
+          </div>
+
+          <section aria-labelledby="banked-materials-heading">
+            <h4 id="banked-materials-heading">Training materials</h4>
+            <div v-if="selectedSkill.rows.length" class="banked-training-ledger">
+              <div class="banked-training-columns" aria-hidden="true">
+                <span>Include</span>
+                <span>Material</span>
+                <span>Method</span>
+                <span>XP</span>
+              </div>
+              <ul class="banked-training-materials" role="list">
+                <BankedTrainingMaterial
+                  v-for="row in selectedSkill.rows"
+                  :key="selectedSkill.skill + ':' + row.itemId + ':' + (row.followUp ? row.method.index : 'primary')"
+                  :row="row"
+                  :supplies="supplies"
+                  :skill="selectedSkill.skill"
+                  :item-name="itemName"
+                  :stored-item-name="storedItemName"
+                  :item-icon="itemIcon"
+                  :format="experienceFormat"
+                  @choose-method="chooseMethod"
+                  @toggle-excluded="toggleExcluded"
+                />
+              </ul>
+            </div>
+            <p v-else class="banked-experience-status">
+              No banked materials match the supported {{ selectedSkill.skill }} methods.
+            </p>
+          </section>
+        </section>
+      </div>
+      <span class="banked-visually-hidden" role="status">{{ announcement }}</span>
+    </div>
+  </section>
+</template>

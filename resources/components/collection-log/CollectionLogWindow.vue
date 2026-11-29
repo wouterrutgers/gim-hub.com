@@ -4,6 +4,7 @@
   import { useGameDataStore } from "../../stores/game-data";
   import { useGroupStore } from "../../stores/group";
   import * as CollectionLog from "../../game/collection-log";
+  import { itemWikiUrl } from "../../game/items";
   import CachedImage from "../cached-image/CachedImage.vue";
   import PlayerIcon from "../player-icon/PlayerIcon.vue";
   import { serializeTooltip } from "../tooltip/tooltip-data";
@@ -14,6 +15,7 @@
 
   const props = defineProps({
     player: { type: String, required: true },
+    initialItemId: { type: Number, default: undefined },
   });
   const emit = defineEmits(["close"]);
 
@@ -21,8 +23,12 @@
   const gameDataStore = useGameDataStore();
   const groupStore = useGroupStore();
 
-  const currentTabName = ref("Bosses");
-  const pageIndex = ref(0);
+  const initialPage =
+    props.initialItemId === undefined
+      ? undefined
+      : gameDataStore.gameData.collectionLogInfo.itemPages.get(props.initialItemId);
+  const currentTabName = ref(initialPage?.tab ?? "Bosses");
+  const pageIndex = ref(initialPage?.index ?? 0);
   const hiscores = ref();
   const hiscoresError = ref();
 
@@ -206,16 +212,29 @@
 </script>
 
 <template>
-  <div class="collection-log-container dialog-container metal-border rsbackground">
+  <div
+    class="collection-log-container dialog-container metal-border rsbackground"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="collection-log-title"
+  >
     <div class="collection-log-header">
-      <h1 class="collection-log-title">
-        {{ `${props.player}'s collection log` }} - {{ totalCollected }} /
-        {{ gameDataStore.gameData.collectionLogInfo?.uniqueSlots ?? 0 }} (Group: {{ totalGroupCollected }} /
-        {{ gameDataStore.gameData.collectionLogInfo?.uniqueSlots ?? 0 }})
+      <h1 id="collection-log-title" class="collection-log-title">
+        {{ `${props.player}'s collection log` }}
+        <span class="collection-log-totals">
+          <span>{{ totalCollected }} / {{ gameDataStore.gameData.collectionLogInfo?.uniqueSlots ?? 0 }} collected</span>
+          <span
+            >Group {{ totalGroupCollected }} / {{ gameDataStore.gameData.collectionLogInfo?.uniqueSlots ?? 0 }}</span
+          >
+        </span>
       </h1>
-      <button class="collection-log-close dialog-close" data-tooltip="Close dialog" @click="emit('close')">
-        <CachedImage src="/ui/1731-0.png" alt="Close dialog" />
-      </button>
+      <button
+        type="button"
+        class="collection-log-close dialog-close"
+        aria-label="Close dialog"
+        data-tooltip="Close dialog"
+        @click="emit('close')"
+      />
     </div>
     <div class="collection-log-title-border" />
     <div v-if="hiscoresError" class="collection-log-error" role="alert">
@@ -291,7 +310,9 @@
                     : undefined
                 "
                 class="collection-log-page-item"
-                :href="`https://oldschool.runescape.wiki/w/Special:Lookup?type=item&id=${item.id}`"
+                :class="{ 'collection-log-page-item-highlighted': item.id === props.initialItemId }"
+                :data-initial-focus="item.id === props.initialItemId || undefined"
+                :href="itemWikiUrl(item.id)"
                 target="_blank"
                 rel="noopener noreferrer"
               >

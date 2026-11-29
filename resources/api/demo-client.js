@@ -18,6 +18,11 @@ export default class DemoClient {
   demoData;
   gameData;
   gameDataPromise;
+  wantedItems = new Map([
+    [11889, { item_id: 11889, target_quantity: 5 }],
+    [20714, { item_id: 20714, target_quantity: 1 }],
+    [29801, { item_id: 29801, target_quantity: 5 }],
+  ]);
 
   constructor() {
     populateSkillDataFromRoster(this.state);
@@ -121,6 +126,47 @@ export default class DemoClient {
     }
 
     this.state.sharedBank = sharedBank;
+
+    for (const [itemID, quantity] of [
+      [11889, 3],
+      [20714, 0],
+      [20716, 1],
+      [29801, 1],
+      [29804, 0],
+      [19553, 1],
+      [29799, 0],
+      [33534, 2],
+      [6571, 1],
+    ]) {
+      for (const bank of this.state.banks.values()) {
+        bank.delete(itemID);
+      }
+
+      if (quantity > 0) {
+        sharedBank.set(itemID, { itemID, quantity });
+
+        continue;
+      }
+
+      sharedBank.delete(itemID);
+    }
+
+    for (const member of this.state.roster) {
+      if (member.id === 3) {
+        continue;
+      }
+
+      member.combatAchievements = new Set(
+        this.gameData.combatAchievements
+          .filter(function completedTask(task) {
+            return member.id === 4 || (member.id === 2 && task.id % (task.tier + 1) !== 0);
+          })
+          .map(function taskIdentifier(task) {
+            return task.id;
+          }),
+      );
+    }
+
     populateActivity(this.state);
 
     return gameData;
@@ -130,9 +176,25 @@ export default class DemoClient {
     await this.fetchGameData();
 
     const members = mockGroupDataResponse(this.state, this.startMS, this.demoData);
+
     advanceActivity(this.state, members);
 
     return members;
+  }
+
+  async fetchWantedItems() {
+    return structuredClone([...this.wantedItems.values()]);
+  }
+
+  async saveWantedItem({ item_id, target_quantity }) {
+    const goal = { item_id, target_quantity };
+    this.wantedItems.set(item_id, goal);
+
+    return goal;
+  }
+
+  async removeWantedItem(itemId) {
+    this.wantedItems.delete(itemId);
   }
 
   async fetchSkillData(range) {
@@ -252,6 +314,72 @@ export default class DemoClient {
     return structuredClone({
       entries: filtered,
       older_cursor: !fromTime && entries.length > Number(cursor ?? 0) + 50 ? String(Number(cursor ?? 0) + 50) : null,
+      from_time: new Date().toISOString(),
+    });
+  }
+
+  async fetchPlayerActivity({ memberIdentifier, fromTime, cursor } = {}) {
+    await this.fetchGameData();
+    const periods = new Map();
+
+    for (const entry of this.state.activities.values()) {
+      if (entry.member_id !== memberIdentifier) {
+        continue;
+      }
+
+      const start = new Date(entry.started_at);
+
+      if (!entry.is_weekly) {
+        start.setHours(0, 0, 0, 0);
+      }
+
+      const end = new Date(start);
+
+      if (entry.is_weekly) {
+        end.setUTCDate(end.getUTCDate() + 7);
+      } else {
+        end.setDate(end.getDate() + 1);
+      }
+
+      const kind = entry.is_weekly ? "week" : "day";
+      const key = `${kind}:${start.getTime()}`;
+
+      if (!periods.has(key)) {
+        periods.set(key, { key, kind, started_at: start.getTime(), ended_at: end.getTime(), entries: [] });
+      }
+
+      periods.get(key).entries.push(entry);
+    }
+
+    const sorted = [...periods.values()]
+      .sort(function newestFirst(left, right) {
+        return right.started_at - left.started_at || right.kind.localeCompare(left.kind);
+      })
+      .filter(function requestedPeriod(period) {
+        if (fromTime) {
+          return period.entries.some(function changed(entry) {
+            return entry.updated_at >= Date.parse(fromTime) - 60_000;
+          });
+        }
+
+        if (cursor) {
+          const [kind, start] = cursor.split(":");
+
+          return period.started_at < Number(start) || (period.started_at === Number(start) && period.kind < kind);
+        }
+
+        return true;
+      });
+
+    for (const period of sorted) {
+      period.entries.sort(function newestEntry(left, right) {
+        return right.started_at - left.started_at || right.id - left.id;
+      });
+    }
+
+    return structuredClone({
+      periods: fromTime ? sorted : sorted.slice(0, 7),
+      ...(!fromTime ? { older_cursor: sorted.length > 7 ? sorted[6].key : null } : {}),
       from_time: new Date().toISOString(),
     });
   }

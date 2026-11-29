@@ -6419,6 +6419,10 @@
           {
             "id": 34042,
             "name": "Aggy"
+          },
+          {
+            "id": 34646,
+            "name": "Orion"
           }
         ]
       },
@@ -7240,6 +7244,23 @@
         ]
       },
       {
+        "name": "Prison of Ræun",
+        "items": [
+          {
+            "id": 35033,
+            "name": "Sunken treasure"
+          },
+          {
+            "id": 35027,
+            "name": "Fremennik graceful ornament kit"
+          },
+          {
+            "id": 35029,
+            "name": "Fremennik sail fabric"
+          }
+        ]
+      },
+      {
         "name": "Random Events",
         "items": [
           {
@@ -7480,6 +7501,10 @@
           {
             "id": 33074,
             "name": "Facility bottle (empty)"
+          },
+          {
+            "id": 35031,
+            "name": "Ghostly sail fabric"
           }
         ]
       },
@@ -7880,7 +7905,7 @@
           },
           {
             "id": 21009,
-            "name": "Dragon sword"
+            "name": "Dragon shortsword"
           },
           {
             "id": 22804,

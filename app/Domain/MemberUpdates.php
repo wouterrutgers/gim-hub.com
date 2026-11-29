@@ -10,7 +10,7 @@ class MemberUpdates
     {
         static::properties($member, $data);
 
-        if (! empty($data['shared_bank'])) {
+        if (isset($data['shared_bank'])) {
             $sharedMember = Member::firstOrCreate([
                 'group_id' => $member->group_id,
                 'name' => Member::SHARED_MEMBER,
@@ -37,9 +37,11 @@ class MemberUpdates
         $keys = array_keys($properties);
 
         foreach (Member::PARTIAL_PROPERTY_KEYS as $key => $partialKey) {
-            if (isset($data[$partialKey]) && ! isset($properties[$key])) {
-                $keys[] = $key;
+            if (! isset($data[$partialKey]) || isset($properties[$key])) {
+                continue;
             }
+
+            $keys[] = $key;
         }
 
         if ($keys === []) {
@@ -48,20 +50,26 @@ class MemberUpdates
 
         $current = $member->properties()->whereIn('key', $keys)->get(['id', 'key', 'value'])->keyBy('key')->all();
 
-        if (isset($properties['stash_units'])) {
-            $units = array_column($current['stash_units']->value ?? [], null, 'id');
+        foreach (['stash_units', 'cargo_holds'] as $key) {
+            if (! isset($properties[$key])) {
+                continue;
+            }
 
-            foreach ($properties['stash_units'] as $unit) {
+            $units = array_column($current[$key]->value ?? [], null, 'id');
+
+            foreach ($properties[$key] as $unit) {
                 $units[$unit['id']] = $unit;
             }
 
-            $properties['stash_units'] = array_values($units);
+            $properties[$key] = array_values($units);
         }
 
         foreach (Member::PARTIAL_PROPERTY_KEYS as $key => $partialKey) {
-            if (isset($data[$partialKey]) && ! isset($properties[$key])) {
-                $properties[$key] = static::applyPartial($current[$key]->value ?? [], $data[$partialKey]);
+            if (! isset($data[$partialKey]) || isset($properties[$key])) {
+                continue;
             }
+
+            $properties[$key] = static::applyPartial($current[$key]->value ?? [], $data[$partialKey]);
         }
 
         $rows = [];

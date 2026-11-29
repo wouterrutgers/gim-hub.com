@@ -17,11 +17,13 @@ class MemberUpdateValidation
                 }
 
                 foreach ($value as $itemValue) {
-                    if (! is_int($itemValue) || $itemValue < $minimum || $itemValue > $maximum) {
-                        $fail("Snapshot values must be integers between {$minimum} and {$maximum}.");
-
-                        return;
+                    if (! (! is_int($itemValue) || $itemValue < $minimum || $itemValue > $maximum)) {
+                        continue;
                     }
+
+                    $fail("Snapshot values must be integers between {$minimum} and {$maximum}.");
+
+                    return;
                 }
             };
         };
@@ -32,14 +34,17 @@ class MemberUpdateValidation
             'stats' => [
                 'bail', 'nullable', 'array', 'list', ['size', 8], $integerList(),
                 function (string $attribute, array $value, Closure $fail): void {
-                    if ($value[5] !== 100) {
-                        $fail('Run energy maximum must be 100.');
+                    if ($value[5] === 100) {
+                        return;
                     }
+
+                    $fail('Run energy maximum must be 100.');
                 },
             ],
             'coordinates' => ['bail', 'nullable', 'array', 'list', ['size', 4], $integerList()],
             'skills' => ['bail', 'nullable', 'array', 'list', ['size', 24], $integerList()],
             'quests' => ['bail', 'nullable', 'array', 'list', ['max', 250], $integerList(maximum: 2)],
+            'combat_achievements' => ['bail', 'nullable', 'array', 'list', $integerList()],
             'inventory' => ['bail', 'nullable', 'array', 'list', ['size', 56], $integerList()],
             'equipment' => ['bail', 'nullable', 'array', 'list', ['size', 28], $integerList()],
             'bank' => ['bail', 'nullable', 'array', 'list', ['max', 3000], $integerList(minimum: -1, pairs: true)],
@@ -67,8 +72,30 @@ class MemberUpdateValidation
             'herb_sack' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 30], $itemQuantityPairs],
             'looting_bag' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 56], $itemQuantityPairs],
             'seed_box' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 12], $itemQuantityPairs],
-            'gem_bag' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 10], $itemQuantityPairs],
+            'gem_bag' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 16], $itemQuantityPairs],
             'chugging_barrel' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 100], $itemQuantityPairs],
+            'meat_pouch' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 40], $itemQuantityPairs],
+            'log_basket' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 56], $itemQuantityPairs],
+            'reagent_pouch' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 200], $itemQuantityPairs],
+            'fur_pouch' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 40], $itemQuantityPairs],
+            'bolt_pouch' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 8], $itemQuantityPairs],
+            'forestry_kit' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 200], $itemQuantityPairs],
+            'huntsmans_kit' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 100], $itemQuantityPairs],
+            'bow_string_spool' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 2], $itemQuantityPairs],
+            'steel_key_ring' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 40], $itemQuantityPairs],
+            'flamtaer_bag' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 6], $itemQuantityPairs],
+            'bottomless_compost_bucket' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 2], $itemQuantityPairs],
+            'gnomish_firelighter' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 2], $itemQuantityPairs],
+            'blast_furnace' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 48], $itemQuantityPairs],
+            'fossil_storage' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 60], $itemQuantityPairs],
+            'balloon_transport' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 12], $itemQuantityPairs],
+            'sandstorm' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 4], $itemQuantityPairs],
+            'hallowed_sepulchre' => ['bail', 'sometimes', 'nullable', 'array', 'list', ['max', 12], $itemQuantityPairs],
+            'cargo_holds' => ['sometimes', 'nullable', 'array', 'list', ['max', 5]],
+            'cargo_holds.*' => ['required', ['array', 'id', 'name', 'items']],
+            'cargo_holds.*.id' => ['required', 'integer', ['between', 1, 5], 'distinct'],
+            'cargo_holds.*.name' => ['required', 'string', ['max', 200]],
+            'cargo_holds.*.items' => ['bail', 'present', 'array', 'list', ['max', 2000], $itemQuantityPairs],
             'stash_units' => ['sometimes', 'nullable', 'array', 'list', ['max', 200]],
             'quiver' => ['bail', 'nullable', 'array', 'list', ['size', 2], $integerList()],
             'diary_vars' => ['bail', 'nullable', 'array', 'list', ['max', 62], $integerList(minimum: -2147483648, maximum: 2147483647)],
@@ -94,9 +121,11 @@ class MemberUpdateValidation
                 $rules["{$attribute}.id"] = [
                     'bail', 'required', 'integer', ['min', 1],
                     function (string $attribute, mixed $value, Closure $fail) use ($identifiers): void {
-                        if ($identifiers[filter_var($value, FILTER_VALIDATE_INT)] > 1) {
-                            $fail('STASH unit IDs must be distinct.');
+                        if ($identifiers[filter_var($value, FILTER_VALIDATE_INT)] <= 1) {
+                            return;
                         }
+
+                        $fail('STASH unit IDs must be distinct.');
                     },
                 ];
                 $rules["{$attribute}.name"] = ['required', 'string', ['max', 200]];

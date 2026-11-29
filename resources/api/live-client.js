@@ -1,5 +1,5 @@
 import { fetchGameData } from "./game-data";
-import { fetchActivity } from "./requests/activity";
+import { fetchActivity, fetchPlayerActivity } from "./requests/activity";
 import { fetchGroupCollectionLogs } from "./requests/collection-log";
 import { fetchGroupData } from "./requests/group-data";
 import { fetchMemberHiscores } from "./requests/hiscores";
@@ -11,6 +11,7 @@ import {
   updateMemberColor,
 } from "./requests/group-members";
 import { fetchSkillData } from "./requests/skill-data";
+import { fetchWantedItems, removeWantedItem, saveWantedItem } from "./requests/wanted-items";
 
 export default class LiveClient {
   baseURL = __API_URL__;
@@ -27,8 +28,24 @@ export default class LiveClient {
     return fetchActivity({ baseURL: this.baseURL, credentials: this.credentials, ...options });
   }
 
+  fetchPlayerActivity(options) {
+    return fetchPlayerActivity({ baseURL: this.baseURL, credentials: this.credentials, ...options });
+  }
+
   fetchGroupData(fromTime) {
     return fetchGroupData({ baseURL: this.baseURL, credentials: this.credentials, fromTime });
+  }
+
+  fetchWantedItems() {
+    return fetchWantedItems({ baseURL: this.baseURL, credentials: this.credentials });
+  }
+
+  saveWantedItem(goal) {
+    return saveWantedItem({ baseURL: this.baseURL, credentials: this.credentials, goal });
+  }
+
+  removeWantedItem(itemId, expectedQuantity) {
+    return removeWantedItem({ baseURL: this.baseURL, credentials: this.credentials, itemId, expectedQuantity });
   }
 
   fetchSkillData(range) {

@@ -1,0 +1,411 @@
+@font-face {
+  font-family: rsbold;
+  font-display: swap;
+  src: url("../../assets/fonts/RuneScape-Chat-Bold-07.ttf");
+}
+
+:root.classic-mode {
+  color-scheme: dark;
+
+  --font-body: rssmall, arial, sans-serif;
+  --background: #000;
+  --surface: #4d4336;
+  --surface-raised: #423726;
+  --surface-sunken: #372e22;
+  --sidebar: #40372a;
+  --border: #77674b;
+  --muted: #d0c5b5;
+  --text: #fff;
+  --link: var(--orange);
+  --link-hover: var(--orange-light);
+  --button-background: #4d4336;
+  --button-text: var(--orange);
+  --selected: rgb(255 255 255 / 20%);
+  --elevated: rgb(255 255 255 / 8%);
+  --light-border: rgb(255 255 255 / 12%);
+  --darken: rgb(0 0 0 / 20%);
+  --invalid: #ee0d0d;
+  --graph-grid-border: rgb(255 255 255 / 5%);
+  --orange: hsl(32deg 100% 56%);
+  --orange-light: hsl(32deg 100% 90%);
+  --yellow: #ff0;
+  --red: #f00;
+  --green: hsl(120deg 87% 40%);
+  --green-light: hsl(120deg 87% 90%);
+  --rsbackground: var(--classic-texture);
+  --rsbackground-dark: var(--classic-texture);
+  --classic-texture: url("../../assets/ui/297-0.png");
+  --classic-border: url("../../assets/ui/border.png");
+  --classic-border-tiny: url("../../assets/ui/border-tiny.png");
+  --classic-border-button: url("../../assets/ui/border-button.png");
+  --classic-input-shadow: #261d11;
+}
+
+:root.classic-mode.dark-mode {
+  --surface: #282828;
+  --surface-raised: #383838;
+  --surface-sunken: #282828;
+  --sidebar: #222;
+  --border: #484848;
+  --muted: #c0c0c0;
+  --button-background: #282828;
+  --classic-texture: url("../../assets/ui/297-0-dark.png");
+  --classic-border: url("../../assets/ui/border-dark.png");
+  --classic-border-tiny: url("../../assets/ui/border-tiny-dark.png");
+  --classic-border-button: url("../../assets/ui/border-button-dark.png");
+  --classic-input-shadow: #161616;
+}
+
+:root.classic-mode body {
+  font-size: 16px;
+  text-shadow: 1px 1px var(--black);
+}
+
+:root.classic-mode :is(h1, h2, h3, h4, strong, b, .emphasize) {
+  font-family: rsbold, arial, sans-serif;
+}
+
+:root.classic-mode #app-navigation-nav .app-link,
+:root.classic-mode #group-switcher-toggle,
+:root.classic-mode #group-switcher-dropdown,
+:root.classic-mode #skill-graph-range,
+:root.classic-mode #skill-graph-xp-change-table,
+:root.classic-mode
+  :is(
+    .nav-mobile-more-toggle,
+    .nav-support,
+    .items-results-heading h2,
+    .items-page-panel-item-details,
+    .items-page-panel-quantity-breakdown,
+    .items-page-panel-total,
+    .items-page-member-filter-container > span,
+    .group-switcher-current strong,
+    .collection-log-tab-buttons button,
+    .collection-log-page-directory-page,
+    .collection-log-page-top
+  ) {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+:root.classic-mode
+  :is(
+    .nav-section-label,
+    .nav-community-links,
+    .items-summary span,
+    .items-summary small,
+    .items-filter-label,
+    .items-filter-caption,
+    .items-result-count,
+    .item-selection-hint,
+    .settings-description,
+    .history-page-settings-notice,
+    .roster-heading a,
+    .group-switcher-caption,
+    .group-switcher-demo,
+    .group-switcher-current-label,
+    .group-switcher-remove,
+    .activity-feed-period,
+    .activity-date,
+    .activity-time,
+    .activity-unlock,
+    .activity-card-details,
+    .activity-detail-range,
+    .activity-drop-filter,
+    .activity-comparison-category th,
+    .activity-comparison-empty,
+    .activity-toggle-label,
+    .group-switcher-empty,
+    .group-switcher-status,
+    .player-chooser-options legend,
+    .player-chooser-current,
+    .validation-error,
+    .collection-log-totals
+  ) {
+  font-size: 14px;
+}
+
+:root.classic-mode .activity-feed {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+:root.classic-mode .activity-feed-header h2 {
+  font-size: 18px;
+}
+
+:root.classic-mode .activity-comparison-table .activity-comparison-total :is(th, td) {
+  font-size: 16px;
+}
+
+:root.classic-mode .activity-comparison-table :is(thead th, th[scope="row"]) {
+  background: var(--surface) var(--classic-texture);
+}
+
+:root.classic-mode .activity-comparison-period th,
+:root.classic-mode .activity-comparison-table .activity-comparison-total :is(th, td) {
+  background: linear-gradient(var(--darken), var(--darken)), var(--classic-texture);
+}
+
+:root.classic-mode .collection-log-container {
+  --muted: var(--orange);
+}
+
+:root.classic-mode .collection-log-header h1,
+:root.classic-mode .collection-log-page-name-link {
+  color: var(--orange);
+  font-size: 20px;
+}
+
+:root.classic-mode .collection-log-title-border {
+  height: 6px;
+  background: url("../../assets/ui/173-0.png") repeat-x center;
+}
+
+:root.classic-mode .item-owner-bar-fill {
+  background: hsl(calc(var(--item-owner-share) * 100) 100% 40%);
+}
+
+:root.classic-mode .items-page-panel {
+  padding: 20px;
+}
+
+:root.classic-mode .items-page-panel-name {
+  text-decoration: none;
+}
+
+:root.classic-mode .items-page-panel-name:hover {
+  text-decoration: underline;
+}
+
+:root.classic-mode .items-summary {
+  --items-summary-caption-offset: 0;
+}
+
+:root.classic-mode .items-page-member-filter-clipbox {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-image: var(--classic-border-tiny) 4 / 4px round;
+  border-radius: 4px;
+  background: var(--surface) var(--classic-texture);
+}
+
+:root.classic-mode .items-page-panel.rsborder {
+  background: var(--surface) var(--classic-texture);
+}
+
+:root.classic-mode #canvas-map-controls {
+  max-width: min(480px, 100%);
+}
+
+:root.classic-mode :is(.rsborder, .metal-border),
+:root.classic-mode :is(#app-navigation, #tooltip) {
+  border-width: 1px;
+  border-style: solid;
+  border-image: var(--classic-border) 32 / 32px round;
+  border-radius: 4px;
+}
+
+:root.classic-mode .metal-border {
+  border-image: url("../../assets/ui/metal-border.png") 18 / 18px round;
+}
+
+:root.classic-mode :is(.rsborder-tiny, .select-container),
+:root.classic-mode #canvas-map-controls {
+  border-image: var(--classic-border-tiny) 4 / 4px round;
+  border-radius: 4px;
+}
+
+:root.classic-mode :is(.rsbackground, .bank-item),
+:root.classic-mode :is(#app-navigation, #canvas-map-controls, #tooltip) {
+  background-image: var(--classic-texture);
+  background-repeat: repeat;
+}
+
+:root.classic-mode .rsbackground-hover:hover,
+:root.classic-mode .select-container:hover {
+  background: linear-gradient(rgb(0 0 0 / 10%), rgb(0 0 0 / 10%)), var(--classic-texture);
+}
+
+:root.classic-mode .men-button {
+  border-image: var(--classic-border-button) 9 / 9px stretch;
+  border-radius: 4px;
+  background: var(--button-background);
+  color: var(--orange);
+  font-size: 16px;
+}
+
+:root.classic-mode #app-navigation-nav .app-link,
+:root.classic-mode #group-switcher-toggle,
+:root.classic-mode .nav-mobile-more-toggle {
+  border: 1px solid var(--border);
+  border-image: var(--classic-border-button) 9 / 9px stretch;
+  border-radius: 4px;
+  background: var(--button-background);
+  color: var(--orange);
+}
+
+:root.classic-mode #app-navigation-nav .app-link:hover,
+:root.classic-mode #group-switcher-toggle:hover,
+:root.classic-mode .nav-mobile-more-toggle:hover {
+  background: var(--surface-raised);
+  color: var(--orange-light);
+}
+
+:root.classic-mode .men-button:not(:disabled):hover {
+  background: var(--surface-raised);
+}
+
+:root.classic-mode .men-button:is(.active, [aria-pressed="true"]):not(:disabled),
+:root.classic-mode #app-navigation-nav .app-link.active,
+:root.classic-mode .nav-mobile-more-toggle[aria-expanded="true"] {
+  outline: 1px solid #c8c8c8;
+  outline-offset: -2px;
+  background: var(--surface-sunken);
+  color: var(--orange-light);
+}
+
+:root.classic-mode .men-button:not(:disabled):focus-visible,
+:root.classic-mode #app-navigation-nav .app-link:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+:root.classic-mode #group-switcher-dropdown,
+:root.classic-mode .nav-mobile-menu {
+  padding: 10px;
+}
+
+:root.classic-mode #items-page-head .men-button {
+  font-size: 16px;
+}
+
+:root.classic-mode .bank-item:hover {
+  background: linear-gradient(var(--elevated), var(--elevated)), var(--classic-texture);
+}
+
+:root.classic-mode .bank-item-selected,
+:root.classic-mode .bank-item-selected:hover {
+  background: linear-gradient(var(--selected), var(--selected)), var(--classic-texture);
+}
+
+:root.classic-mode input:not([type="checkbox"], [type="radio"], [type="range"]) {
+  background: var(--surface-sunken);
+  box-shadow: inset 3px 3px 3px var(--classic-input-shadow);
+  color: var(--orange);
+  font-size: 16px;
+}
+
+:root.classic-mode select,
+:root.classic-mode input::placeholder {
+  color: var(--orange);
+}
+
+:root.classic-mode select,
+:root.classic-mode .activity-feed-filters select {
+  font-size: 16px;
+}
+
+:root.classic-mode #tooltip {
+  font-size: 16px;
+}
+
+:root.classic-mode input[type="checkbox"],
+:root.classic-mode input[type="radio"] {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: url("../../assets/ui/checkbox.png") center / contain no-repeat;
+}
+
+:root.classic-mode input[type="checkbox"]:checked {
+  background-image: url("../../assets/ui/checkbox-checked.png");
+}
+
+:root.classic-mode input[type="radio"] {
+  background-image: url("../../assets/ui/radio.png");
+}
+
+:root.classic-mode input[type="radio"]:checked {
+  background-image: url("../../assets/ui/radio-checked.png");
+}
+
+:root.classic-mode :is(.rstext, .items-page-panel-name) {
+  color: var(--yellow);
+}
+
+:root.classic-mode .settings-classic-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--darken);
+}
+
+:root.classic-mode .settings-classic-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (width >= 768px) and (height > 500px) {
+  :root.classic-mode .authed-layout {
+    box-sizing: border-box;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  :root.classic-mode .authed-layout:not(.map-workspace) {
+    background: color-mix(in srgb, var(--background) var(--page-background-opacity), transparent);
+  }
+
+  :root.classic-mode .group-rail {
+    gap: 12px;
+    padding: 12px 0 0;
+    border: 0;
+    background: transparent;
+  }
+
+  :root.classic-mode .roster-heading {
+    background: transparent;
+  }
+
+  :root.classic-mode #main-content {
+    padding: 12px 8px 0;
+  }
+
+  :root.classic-mode .workspace-page {
+    padding-bottom: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root.classic-mode,
+  :root.classic-mode.dark-mode {
+    --classic-texture: none;
+    --classic-border: none;
+    --classic-border-tiny: none;
+    --classic-border-button: none;
+  }
+
+  :root.classic-mode :is(.rsborder, .rsborder-tiny, .men-button, .select-container, .items-page-member-filter-clipbox),
+  :root.classic-mode #app-navigation,
+  :root.classic-mode #app-navigation-nav .app-link,
+  :root.classic-mode #group-switcher-toggle,
+  :root.classic-mode .nav-mobile-more-toggle {
+    border-image-source: none;
+    border-color: ButtonText;
+    background-image: none;
+  }
+
+  :root.classic-mode input[type="checkbox"],
+  :root.classic-mode input[type="radio"],
+  :root.classic-mode input[type="checkbox"]:checked,
+  :root.classic-mode input[type="radio"]:checked {
+    appearance: auto;
+    background-image: none;
+  }
+}

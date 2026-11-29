@@ -32,6 +32,7 @@ it('stores and retrieves storage contents, preserves omitted data and clears con
     'looting bag' => ['looting_bag', [995, 1000, 4151, 1]],
     'seed box' => ['seed_box', [5295, 40]],
     'gem bag' => ['gem_bag', [1623, 20]],
+    'gem sack' => ['gem_bag', [1625, 1, 1627, 2, 1629, 3, 1623, 4, 1621, 5, 1619, 6, 1617, 7, 1631, 8]],
     'chugging barrel' => ['chugging_barrel', [2430, 15]],
     'spice rack' => ['poh_spice_rack', [7480, 2, 7481, 1, 7484, 2, 7485, 1, 7488, 2, 7489, 1, 7492, 2, 7493, 1]],
     'pet house' => ['poh_pet_house', [1555, 1, 12650, 1]],
@@ -62,6 +63,24 @@ it('retains unresolved alternatives without inventing items', function (): void 
     expect($member->load('properties')->getProperty('stash_units')->value)->toEqual([$unit]);
 });
 
+it('updates cargo per boat while preserving unseen holds and clearing confirmed empty holds', function (): void {
+    $member = storageMember();
+    $first = ['id' => 1, 'name' => 'The Sea Wolf', 'items' => [995, 100, 1511, 28]];
+    $second = ['id' => 2, 'name' => 'The Albatross', 'items' => [995, 50]];
+    $this->withHeader('Authorization', 'storage-token')->postJson('/api/group/storage-group/update-group-member', [
+        'name' => 'Alice', 'cargo_holds' => [$first, $second], 'bow_string_spool' => [1777, 50],
+    ])->assertSuccessful();
+
+    $empty = [...$first, 'items' => []];
+    $this->postJson('/api/group/storage-group/update-group-member', ['name' => 'Alice', 'cargo_holds' => [$empty]])->assertSuccessful();
+    $this->postJson('/api/group/storage-group/update-group-member', ['name' => 'Alice', 'cargo_holds' => null])->assertSuccessful();
+
+    $this->getJson('/api/group/storage-group/get-group-data?from_time=2000-01-01')
+        ->assertJsonPath('0.cargo_holds', [$empty, $second])
+        ->assertJsonPath('0.bow_string_spool', [1777, 50]);
+    expect($member->load('properties')->getProperty('cargo_holds')->value)->toEqual([$empty, $second]);
+});
+
 it('rejects malformed storage snapshots without replacing saved contents', function (array $payload, string $attribute): void {
     $member = storageMember();
     $member->properties()->create(['key' => 'herb_sack', 'value' => [199, 5]]);
@@ -86,6 +105,11 @@ it('rejects malformed storage snapshots without replacing saved contents', funct
     'missing identifier' => [['stash_units' => [array_diff_key(stashUnit(28958), ['id' => true])]], 'stash_units.0.id'],
     'non-array alternatives' => [['stash_units' => [[...stashUnit(28958), 'alternatives' => 1]]], 'stash_units.0.alternatives'],
     'invalid alternative' => [['stash_units' => [[...stashUnit(28958), 'alternatives' => [1]]]], 'stash_units.0.alternatives.0'],
+    'duplicate boats' => [['cargo_holds' => [
+        ['id' => 1, 'name' => 'First', 'items' => [995, 10]],
+        ['id' => 1, 'name' => 'Second', 'items' => []],
+    ]], 'cargo_holds.0.id'],
+    'invalid boat slot' => [['cargo_holds' => [['id' => 6, 'name' => 'Sixth', 'items' => []]]], 'cargo_holds.0.id'],
 ]);
 
 it('isolates storage updates by group and member', function (): void {
@@ -117,17 +141,19 @@ it('merges portable deltas while giving full snapshots precedence', function ():
     expect($member->getProperty('tackle_box')->value)->toBe([313, 0, 314, 23, 307, 1]);
 });
 
-it('writes shared bank contents separately and preserves them for empty snapshots', function (): void {
+it('preserves omitted shared bank contents and clears them for an empty snapshot', function (): void {
     $member = storageMember();
 
     $this->withHeader('Authorization', 'storage-token')->postJson('/api/group/storage-group/update-group-member', [
         'name' => $member->name, 'bank' => [995, 100], 'shared_bank' => [4151, 2],
     ])->assertSuccessful();
+    $shared = Member::where('group_id', '=', $member->group_id)->where('name', '=', Member::SHARED_MEMBER)->sole();
+    $this->postJson('/api/group/storage-group/update-group-member', ['name' => $member->name])->assertSuccessful();
+    expect($shared->getProperty('bank')->value)->toBe([4151, 2]);
+
     $this->postJson('/api/group/storage-group/update-group-member', [
         'name' => $member->name, 'shared_bank' => [],
     ])->assertSuccessful();
-
-    $shared = Member::where('group_id', '=', $member->group_id)->where('name', '=', Member::SHARED_MEMBER)->sole();
     expect($member->load('properties')->getProperty('bank')->value)->toBe([995, 100]);
-    expect($shared->getProperty('bank')->value)->toBe([4151, 2]);
+    expect($shared->load('properties')->getProperty('bank')->value)->toBe([]);
 });

@@ -10,6 +10,15 @@ use SplFileInfo;
 
 class UnauthedController extends Controller
 {
+    public function getGameData(): JsonResponse
+    {
+        return response()->json([
+            'quests' => File::json(resource_path('assets/data/quest_data.json'), JSON_THROW_ON_ERROR),
+            'diaries' => File::json(resource_path('assets/data/diary_data.json'), JSON_THROW_ON_ERROR),
+            'diary_tasks' => File::json(resource_path('game/diary-tasks.json'), JSON_THROW_ON_ERROR),
+        ])->header('Cache-Control', 'public, max-age=3600');
+    }
+
     public function getGEPrices(): JsonResponse
     {
         return response()

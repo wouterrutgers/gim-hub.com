@@ -1,26 +1,32 @@
 <script setup>
   import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+  import { isRecentActivitySession } from "../../game/activity";
+  import { useApiStore } from "../../stores/api";
   import { useActivityStore } from "../../stores/activity";
-  import { useGameDataStore } from "../../stores/game-data";
   import { useGroupStore } from "../../stores/group";
   import { useSettingsStore } from "../../stores/settings";
-  import { activityIsLive, activityPresentation } from "../../game/activity";
-  import { skillIcons } from "../../game/skill";
-  import CachedImage from "../cached-image/CachedImage.vue";
+  import CollectionLogWindow from "../collection-log/CollectionLogWindow.vue";
+  import Modal from "../modal/Modal.vue";
+  import { useModal } from "../modal/use-modal";
+  import ActivityTimeline from "./ActivityTimeline.vue";
+  import ActivityComparison from "./ActivityComparison.vue";
   import "./activity-feed.css";
 
-  const props = defineProps({
-    collapsible: { type: Boolean, default: true },
-  });
-
+  const props = defineProps({ collapsible: { type: Boolean, default: true } });
+  const apiStore = useApiStore();
   const activityStore = useActivityStore();
-  const gameDataStore = useGameDataStore();
   const groupStore = useGroupStore();
   const settingsStore = useSettingsStore();
+  const { open, componentProps, openModal, closeModal } = useModal();
   const scroller = ref();
-  const memberFilter = ref("");
+  const earlierActivityMarker = ref();
+  const comparisonScroller = ref();
+  const excludedMembers = ref(new Set());
+  const showTimeline = ref(false);
+  const comparing = computed(function comparingPlayers() {
+    return !props.collapsible && !showTimeline.value;
+  });
   const typeFilter = ref("");
-  const newEntries = ref(0);
   const timestamp = ref(Date.now());
   const timer = window.setInterval(function updateClock() {
     timestamp.value = Date.now();
@@ -28,6 +34,10 @@
   onBeforeUnmount(function stopClock() {
     window.clearInterval(timer);
   });
+
+  function openCollectionLog(player, initialItemId) {
+    openModal({ player, initialItemId });
+  }
 
   const members = computed(function getMembers() {
     return new Map(
@@ -40,33 +50,66 @@
         }),
     );
   });
-  const filteredEntries = computed(function filterEntries() {
-    return activityStore.entries.filter(function matches(entry) {
-      return (
-        members.value.has(entry.member_id) &&
-        (!memberFilter.value || entry.member_id === memberFilter.value) &&
-        (!settingsStore.filterActivityDrops || entry.type !== "collection") &&
-        (!typeFilter.value ||
-          entry.type === typeFilter.value ||
-          (typeFilter.value === "loot" && entry.type === "collection"))
-      );
-    });
-  });
-  watch(members, function resetMissingMemberFilter(currentMembers) {
-    if (memberFilter.value && !currentMembers.has(memberFilter.value)) {
-      memberFilter.value = "";
+  watch(members, function removeMissingComparisonPlayers(currentMembers) {
+    for (const identifier of excludedMembers.value) {
+      if (!currentMembers.has(identifier)) {
+        excludedMembers.value.delete(identifier);
+      }
     }
   });
-  const presentations = computed(function getPresentations() {
-    return new Map(
-      filteredEntries.value.map(function present(entry) {
-        return [entry.id, activityPresentation(entry, gameDataStore.gameData)];
-      }),
-    );
+  const comparisonPlayers = computed(function selectedComparisonPlayers() {
+    return [...members.value]
+      .filter(function included([identifier]) {
+        return !excludedMembers.value.has(identifier);
+      })
+      .map(function player([identifier, name]) {
+        return { identifier, name };
+      });
   });
 
-  function dateLabel(entry) {
-    const date = new Date(entry.started_at);
+  function selectMember(identifier) {
+    if (excludedMembers.value.has(identifier)) {
+      excludedMembers.value.delete(identifier);
+
+      return;
+    }
+
+    excludedMembers.value.add(identifier);
+  }
+
+  function matches(entry) {
+    return (
+      members.value.has(entry.member_id) &&
+      (!settingsStore.filterActivityDrops || entry.type !== "collection") &&
+      (!typeFilter.value ||
+        entry.type === typeFilter.value ||
+        (typeFilter.value === "loot" && entry.type === "collection"))
+    );
+  }
+
+  const filteredEntries = computed(function filterEntries() {
+    return activityStore.entries.filter(matches);
+  });
+  const timelineRows = computed(function orderTimelineRows() {
+    const recent = [];
+    const history = [];
+
+    for (const entry of filteredEntries.value) {
+      const recentSession = isRecentActivitySession(entry, timestamp.value);
+      const rows = recentSession ? recent : history;
+      rows.push({ entry, recentSession });
+    }
+
+    return [...recent, ...history];
+  });
+
+  function periodLabel(period) {
+    const date = new Date(period.started_at);
+
+    if (period.kind === "week") {
+      return `Week of ${date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} (UTC)`;
+    }
+
     const today = new Date(timestamp.value);
 
     if (date.toDateString() === today.toDateString()) {
@@ -79,135 +122,155 @@
       return "Yesterday";
     }
 
-    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
 
-  function relativeTime(entry) {
-    const minutes = Math.max(0, Math.floor((timestamp.value - entry.started_at) / 60_000));
+  watch(
+    earlierActivityMarker,
+    function observeEarlierActivity(marker, _previousMarker, onCleanup) {
+      if (!marker) {
+        return;
+      }
 
-    if (minutes < 1) {
-      return "Just now";
-    }
+      const observer = new IntersectionObserver(
+        function loadWhenNearEnd([entry]) {
+          if (entry.isIntersecting && earlierActivityMarker.value === marker) {
+            void activityStore.loadOlder();
+          }
+        },
+        { root: scroller.value, rootMargin: "0px 0px 200px" },
+      );
+      observer.observe(marker);
+      onCleanup(function stopObserving() {
+        observer.disconnect();
+      });
+    },
+    { flush: "post" },
+  );
 
-    if (minutes < 60) {
-      return `${minutes}m ago`;
-    }
+  watch(timelineRows, async function preserveReadingPosition(rows, previous) {
+    const timeline = scroller.value;
 
-    if (minutes < 1440) {
-      return `${Math.floor(minutes / 60)}h ago`;
-    }
-
-    return `${Math.floor(minutes / 1440)}d ago`;
-  }
-
-  function timeRange(entry) {
-    const start = new Date(entry.started_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    const end = activityIsLive(entry, timestamp.value)
-      ? "now"
-      : new Date(entry.occurred_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-
-    return entry.started_at === entry.occurred_at && !activityIsLive(entry, timestamp.value)
-      ? start
-      : `${start} to ${end}`;
-  }
-
-  function followLatest() {
-    scroller.value.scrollTop = 0;
-    newEntries.value = 0;
-  }
-
-  function onScroll() {
-    if (scroller.value.scrollTop <= 24) {
-      newEntries.value = 0;
-    }
-
-    if (scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight <= 200) {
-      void activityStore.loadOlder();
-    }
-  }
-
-  watch(filteredEntries, async function preserveReadingPosition(entries, previous) {
-    if (!scroller.value || previous.length === 0) {
+    if (!timeline || previous.length === 0) {
       return;
     }
 
-    const known = new Set(
-      previous.map(function identifier(entry) {
-        return entry.id;
-      }),
-    );
-    const added = entries.filter(function isNew(entry) {
-      return !known.has(entry.id) && entry.started_at >= previous[0].started_at;
-    }).length;
-    const following = scroller.value.scrollTop <= 24;
-
-    if (following) {
+    if (timeline.scrollTop <= 24) {
       await nextTick();
-      scroller.value.scrollTop = 0;
+      timeline.scrollTop = 0;
 
       return;
     }
 
-    const top = scroller.value.getBoundingClientRect().top;
-    const anchor = [...scroller.value.querySelectorAll("[data-entry-id]")].find(function visible(element) {
-      return element.getBoundingClientRect().bottom >= top;
-    });
+    const { top, bottom } = timeline.getBoundingClientRect();
+    const previousSections = new Map(previous.map(({ entry, recentSession }) => [entry.id, recentSession]));
+    const currentSections = new Map(rows.map(({ entry, recentSession }) => [entry.id, recentSession]));
+    let firstVisible;
+    const anchor =
+      [...timeline.querySelectorAll("[data-entry-id]")].find(function staysInSection(element) {
+        const bounds = element.getBoundingClientRect();
+
+        if (bounds.bottom < top || bounds.top > bottom) {
+          return false;
+        }
+
+        firstVisible ??= element;
+        const identifier = Number(element.dataset.entryId);
+
+        return currentSections.get(identifier) === previousSections.get(identifier);
+      }) ?? firstVisible;
 
     if (!anchor) {
       return;
     }
 
-    const identifier = anchor.dataset.entryId;
+    const selector = `[data-entry-id="${anchor.dataset.entryId}"]`;
     const offset = anchor.getBoundingClientRect().top - top;
-    newEntries.value += added;
     await nextTick();
-    const moved = scroller.value.querySelector(`[data-entry-id="${identifier}"]`);
+    const moved = timeline.querySelector(selector);
 
     if (moved) {
-      scroller.value.scrollTop += moved.getBoundingClientRect().top - top - offset;
+      timeline.scrollTop += moved.getBoundingClientRect().top - top - offset;
     }
   });
 
   watch(
     [
-      memberFilter,
       typeFilter,
+      comparing,
+      function selectedComparisonPlayers() {
+        return comparisonPlayers.value
+          .map(function identifier(player) {
+            return player.identifier;
+          })
+          .join(",");
+      },
       function getDropFilter() {
         return settingsStore.filterActivityDrops;
       },
+      function getClient() {
+        return apiStore.client;
+      },
     ],
-    function resetFilters() {
-      newEntries.value = 0;
-      scroller.value.scrollTop = 0;
+    function resetView() {
+      const element = comparing.value ? comparisonScroller.value?.$el : scroller.value;
+
+      if (element) {
+        element.scrollTop = 0;
+      }
     },
+    { flush: "sync" },
   );
 </script>
 
 <template>
-  <section class="activity-feed rsborder rsbackground" aria-label="Group activity timeline">
+  <section
+    class="activity-feed rsborder rsbackground"
+    :class="{ 'activity-comparison-feed': comparing }"
+    aria-label="Group activity"
+  >
+    <Modal :open="open" :component="CollectionLogWindow" :component-props="componentProps" @close="closeModal" />
     <header class="activity-feed-header">
-      <h2>Group activity</h2>
-      <span class="activity-feed-period">Last 30 days</span>
+      <div>
+        <component :is="props.collapsible ? 'h2' : 'h1'">Group activity</component>
+        <span
+          v-if="!comparing"
+          class="activity-feed-period"
+          tabindex="0"
+          data-tooltip="Activity stays detailed for at least 30 days. Older completed weeks are combined per player, from Monday to Sunday in UTC."
+          >{{ activityStore.olderCursor ? "Loaded history" : "All history" }}</span
+        >
+        <RouterLink
+          v-if="props.collapsible"
+          to="/group/activity"
+          class="activity-page-link"
+          @click="showTimeline = false"
+        >
+          Compare players <span class="chevron chevron-right" aria-hidden="true" />
+        </RouterLink>
+      </div>
       <button
         v-if="props.collapsible"
         class="activity-collapse"
         type="button"
         :aria-expanded="settingsStore.showActivitySidebar"
-        aria-label="Collapse activity timeline"
-        data-tooltip="Collapse activity timeline"
+        aria-label="Close activity sidebar"
+        data-tooltip="Close activity sidebar"
         aria-controls="group-activity-sidebar"
         @click="settingsStore.setShowActivitySidebar(false)"
       >
-        <span class="activity-toggle-chevron" aria-hidden="true" />
+        <span class="chevron chevron-right" aria-hidden="true" />
       </button>
+      <div v-else class="activity-view-toggle" role="group" aria-label="Activity view">
+        <button type="button" class="men-button" :aria-pressed="!comparing" @click="showTimeline = true">
+          Timeline
+        </button>
+        <button type="button" class="men-button" :aria-pressed="comparing" @click="showTimeline = false">
+          Compare
+        </button>
+      </div>
     </header>
     <div class="activity-feed-filters">
-      <span class="select-container">
-        <select v-model="memberFilter" aria-label="Filter activity by player">
-          <option value="">Everyone</option>
-          <option v-for="[identifier, name] in members" :key="identifier" :value="identifier">{{ name }}</option>
-        </select>
-      </span>
       <span class="select-container">
         <select v-model="typeFilter" aria-label="Filter activity by type">
           <option value="">All activity</option>
@@ -219,97 +282,89 @@
           <option value="loot">Drops</option>
         </select>
       </span>
-      <div class="activity-drop-filter">
+      <div
+        class="activity-drop-filter"
+        data-tooltip="Only show drops worth at least 1m GP or new collection log unlocks. Other activity is always shown."
+      >
         <input
           id="filter-activity-drops-input"
           type="checkbox"
           :checked="settingsStore.filterActivityDrops"
           @change="settingsStore.setFilterActivityDrops($event.target.checked)"
         />
-        <label
-          for="filter-activity-drops-input"
-          data-tooltip="Only show drops worth at least 1m GP or new collection log unlocks. Other activity is always shown."
-          ><span>Filter drops</span></label
-        >
+        <label for="filter-activity-drops-input"><span>Filter drops</span></label>
       </div>
     </div>
-    <button v-if="newEntries" class="activity-new-button men-button small" @click="followLatest">
-      {{ newEntries }} new {{ newEntries === 1 ? "entry" : "entries" }} · Jump to latest
-    </button>
-    <div ref="scroller" class="activity-feed-scroll" @scroll="onScroll">
+    <div v-if="comparing" class="activity-player-buttons" role="group" aria-label="Select players to compare">
+      <div class="activity-player-options">
+        <button
+          type="button"
+          class="men-button small"
+          :class="{ active: excludedMembers.size === 0 }"
+          :aria-pressed="excludedMembers.size === 0"
+          @click="excludedMembers.clear()"
+        >
+          Everyone
+        </button>
+        <button
+          v-for="[identifier, name] in members"
+          :key="identifier"
+          type="button"
+          class="men-button small"
+          :class="{ active: !excludedMembers.has(identifier) }"
+          :aria-pressed="!excludedMembers.has(identifier)"
+          @click="selectMember(identifier)"
+        >
+          <span class="activity-player-check" aria-hidden="true">{{ excludedMembers.has(identifier) ? "" : "✓" }}</span>
+          {{ name }}
+        </button>
+      </div>
+    </div>
+    <KeepAlive>
+      <ActivityComparison
+        v-if="comparing"
+        ref="comparisonScroller"
+        :players="comparisonPlayers"
+        :filter-entry="matches"
+        :period-label="periodLabel"
+        @open-collection-log="openCollectionLog"
+      />
+    </KeepAlive>
+    <div
+      v-if="!comparing"
+      ref="scroller"
+      class="activity-feed-scroll"
+      :role="props.collapsible ? undefined : 'region'"
+      :aria-label="props.collapsible ? undefined : 'Group activity timeline'"
+      :tabindex="props.collapsible ? undefined : 0"
+    >
       <p v-if="!activityStore.loaded || !groupStore.loaded" class="activity-empty">Loading activity…</p>
-      <p v-else-if="filteredEntries.length === 0" class="activity-empty">
-        {{ activityStore.entries.length ? "No activity matches these filters." : "No activity yet." }}
+      <p v-else-if="filteredEntries.length === 0 && !activityStore.olderCursor" class="activity-empty">
+        {{ activityStore.entries.length === 0 ? "No activity yet." : "No activity matches these filters." }}
       </p>
-      <ol class="activity-timeline">
-        <li v-for="(entry, index) in filteredEntries" :key="entry.id" :data-entry-id="entry.id">
-          <h3 v-if="index === 0 || dateLabel(entry) !== dateLabel(filteredEntries[index - 1])" class="activity-date">
-            {{ dateLabel(entry) }}
-          </h3>
-          <article
-            :class="['activity-card', { 'activity-milestone': presentations.get(entry.id).milestone }]"
-            :style="{
-              '--member-hue': `${groupStore.memberColors.get(members.get(entry.member_id)).hueDegrees}deg`,
-            }"
-          >
-            <CachedImage class="activity-icon" :src="presentations.get(entry.id).icon" alt="" width="24" height="24" />
-            <div class="activity-card-content">
-              <div class="activity-card-player">
-                <strong>{{ members.get(entry.member_id) }}</strong
-                ><span v-if="activityIsLive(entry, timestamp)" class="activity-live">Live</span
-                ><time
-                  :datetime="new Date(entry.started_at).toISOString()"
-                  :title="new Date(entry.started_at).toLocaleString()"
-                  >{{ relativeTime(entry) }}</time
-                >
-              </div>
-              <div class="activity-card-event">{{ presentations.get(entry.id).text }}</div>
-              <span v-if="presentations.get(entry.id).collectionUnlock" class="activity-unlock"
-                >New collection item</span
-              >
-              <div v-if="presentations.get(entry.id).skills?.length > 1" class="activity-skill-icons">
-                <CachedImage
-                  v-for="skill in presentations.get(entry.id).skills"
-                  :key="skill"
-                  :src="skillIcons[skill]"
-                  :alt="skill"
-                  :title="skill"
-                  width="16"
-                  height="16"
-                />
-              </div>
-              <details v-if="presentations.get(entry.id).details.length" class="activity-card-details">
-                <summary>
-                  <span>{{ timeRange(entry) }}</span
-                  ><span>Details</span>
-                </summary>
-                <ul>
-                  <li v-for="detail in presentations.get(entry.id).details" :key="detail">
-                    <span class="activity-detail-content">
-                      <template v-if="entry.type === 'level'">
-                        <span>Level {{ entry.data.before }}</span>
-                        <svg width="10" height="8" viewBox="0 0 10 8" role="img" aria-label="to">
-                          <path d="M0 4h8M5 1l3 3-3 3" fill="none" stroke="currentColor" />
-                        </svg>
-                        <span>{{ entry.data.after }}</span>
-                      </template>
-                      <span v-else>{{ detail }}</span>
-                    </span>
-                  </li>
-                </ul>
-              </details>
-            </div>
-          </article>
-        </li>
-      </ol>
+      <ActivityTimeline
+        :rows="timelineRows"
+        :members="members"
+        :timestamp="timestamp"
+        @open-collection-log="openCollectionLog"
+      />
+      <p v-if="activityStore.loadingOlder" class="activity-empty" role="status">Loading earlier activity…</p>
       <button
-        v-if="activityStore.olderCursor"
+        v-if="activityStore.olderError"
+        type="button"
         class="activity-older men-button small"
-        :disabled="activityStore.loadingOlder"
         @click="activityStore.loadOlder"
       >
-        {{ activityStore.loadingOlder ? "Loading…" : "Load earlier activity" }}
+        Retry loading earlier activity
       </button>
+      <div
+        v-else-if="
+          activityStore.olderCursor && groupStore.loaded && (!props.collapsible || settingsStore.showActivitySidebar)
+        "
+        :key="activityStore.olderCursor"
+        ref="earlierActivityMarker"
+        aria-hidden="true"
+      />
     </div>
   </section>
 </template>

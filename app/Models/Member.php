@@ -10,6 +10,10 @@ class Member extends Model
 {
     protected $guarded = [];
 
+    protected $casts = [
+        'preferences' => 'array',
+    ];
+
     public const SHARED_MEMBER = '@SHARED';
 
     public const DEFAULT_COLOR_HUES = [330, 100, 230, 170, 40];
@@ -22,7 +26,10 @@ class Member extends Model
         'plank_sack', 'master_scroll_book', 'essence_pouches', 'tackle_box',
         'tool_leprechaun', 'elnock_inquisitor',
         'coal_bag', 'fish_barrel', 'herb_sack', 'looting_bag', 'seed_box', 'gem_bag', 'chugging_barrel', 'stash_units',
-        'quiver', 'diary_vars', 'interacting', 'timezone',
+        'meat_pouch', 'log_basket', 'reagent_pouch', 'fur_pouch', 'bolt_pouch', 'forestry_kit', 'huntsmans_kit',
+        'bow_string_spool', 'steel_key_ring', 'flamtaer_bag', 'bottomless_compost_bucket', 'gnomish_firelighter',
+        'blast_furnace', 'fossil_storage', 'balloon_transport', 'sandstorm', 'hallowed_sepulchre', 'cargo_holds',
+        'quiver', 'diary_vars', 'combat_achievements', 'interacting', 'timezone',
     ];
 
     // Keys that represent a partial view of an item collection, like items that the plugin has seen removed from an unopened tackle box.

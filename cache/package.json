@@ -6,14 +6,14 @@
   "author": "",
   "main": "index.js",
   "scripts": {
-    "update": "node update.js && node item-tags/build-item-tags.ts"
+    "update": "node update.js && node item-tags/build-item-tags.js"
   },
   "dependencies": {
     "async": "^3.2.6",
-    "axios": "^1.20.0",
-    "glob": "^13.0.6",
+    "axios": "^1.21.1",
+    "glob": "^14.0.6",
     "sharp": "^0.35.5",
     "xml2js": "^0.6.2"
   },
-  "packageManager": "pnpm@11.9.0"
+  "packageManager": "pnpm@12.23.0"
 }

@@ -62,11 +62,6 @@
     key: "banked-experience-include-outputs",
     validator: (value) => value !== "false",
   });
-  const [multiplier, setMultiplier] = useLocalStorage({
-    key: "banked-experience-multiplier",
-    defaultValue: 1,
-    validator: (value) => (Number(value) >= 1 && Number(value) <= 100 ? Number(value) : undefined),
-  });
   const [boost, setBoost] = useLocalStorage({
     key: "banked-experience-boost",
     defaultValue: 0,
@@ -125,7 +120,6 @@
         boost: boost.value,
         plankMethod: plankMethod.value,
         includeOutputs: includeOutputs.value,
-        multiplier: multiplier.value,
         excluded: excluded.value[skill],
       });
 
@@ -281,9 +275,9 @@
     updateTrainingOption(setIgnored, JSON.stringify({ ...ignored.value, [skill]: [...items] }));
   }
 
-  function changeNumber(event, setValue) {
+  function changeBoost(event) {
     if (event.target.reportValidity()) {
-      updateTrainingOption(setValue, event.target.valueAsNumber);
+      updateTrainingOption(setBoost, event.target.valueAsNumber);
     }
   }
 
@@ -495,19 +489,6 @@
             <details class="banked-calculation-options">
               <summary>Calculation options</summary>
               <div class="banked-calculation-fields">
-                <label class="banked-number-field">
-                  <span>XP multiplier</span>
-                  <input
-                    type="number"
-                    name="experience-multiplier"
-                    min="1"
-                    max="100"
-                    step="any"
-                    required
-                    :value="multiplier"
-                    @change="changeNumber($event, setMultiplier)"
-                  />
-                </label>
                 <label v-if="member" class="banked-number-field">
                   <span>Temporary skill boost</span>
                   <input
@@ -518,7 +499,7 @@
                     step="1"
                     required
                     :value="boost"
-                    @change="changeNumber($event, setBoost)"
+                    @change="changeBoost"
                   />
                 </label>
                 <label class="banked-training-checkbox">

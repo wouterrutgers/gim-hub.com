@@ -21,8 +21,7 @@
         </li>
         <li>
           <strong>Pick a method.</strong> Use <strong>Automatic</strong> or choose a training method. Skill settings
-          cover choices like Prayer altars and plank making. Set your XP multiplier under
-          <strong>Calculation options</strong>.
+          cover choices like Prayer altars and plank making.
         </li>
         <li>
           <strong>Check your materials.</strong> Open <strong>Materials and locations</strong> to see where items are

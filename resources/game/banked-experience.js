@@ -224,26 +224,17 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
   return { stock, produced, selected, castSlots };
 }
 
-function earnedExperience(method, multiplier) {
+function earnedExperience(method) {
   const [batchesPerBonus, bonus] = method.modifier?.experienceBonus ?? [1, 0];
   const experience = method.experience * method.batches + Math.floor(method.batches / batchesPerBonus) * bonus;
 
-  return Math.round(experience * multiplier * 1000);
+  return Math.round(experience * 1000);
 }
 
 export function calculateSkillExperience(
   supplies,
   recipes,
-  {
-    choices = new Map(),
-    level = Infinity,
-    levels,
-    boost = 0,
-    plankMethod = "sawmill",
-    excluded,
-    includeOutputs,
-    multiplier = 1,
-  } = {},
+  { choices = new Map(), level = Infinity, levels, boost = 0, plankMethod = "sawmill", excluded, includeOutputs } = {},
 ) {
   const methods = prepareMethods(recipes, { level, levels, boost }).filter(
     ({ modifier }) => !modifier?.plankMethod || modifier.plankMethod === plankMethod,
@@ -275,7 +266,7 @@ export function calculateSkillExperience(
       const primaryPerBatch = method.costs[0][1];
       const remainingPrimary = position === 0 ? (stock.get(itemId) ?? 0) : 0;
       const targetBatches = Math.max(1, method.batches + Math.floor(remainingPrimary / primaryPerBatch + 1e-9));
-      const rowExperience = earnedExperience(method, multiplier);
+      const rowExperience = earnedExperience(method);
       experience += rowExperience;
       rows.push({
         itemId,

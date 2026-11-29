@@ -129,6 +129,7 @@
     });
   });
   const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
+  const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
 
   const activeOutfit = computed(function selectedOutfit() {
     const skill = selectedSkill.value?.skill;
@@ -184,7 +185,7 @@
 
   function selectSkill(skill) {
     setRememberedSkill(skill);
-    announcement.value = `${experienceFormat.format(selectedSkill.value.total)} banked XP in ${skill}.`;
+    announceTrainingTotal();
   }
 
   function chooseMethod(itemId, methodIndex) {
@@ -202,22 +203,17 @@
     }
 
     choices.get(skill).set(itemId, methodIndex);
-    const updated = selectedSkill.value.rows.find((row) => row.itemId === itemId);
-    announcement.value = `${updated.method.name} gives ${experienceFormat.format(updated.experience)} XP. ${experienceFormat.format(selectedSkill.value.total)} banked XP in ${skill}.`;
+    const updatedRow = selectedSkill.value.rows.find((row) => row.itemId === itemId);
+    announceTrainingTotal(`${updatedRow.method.name} gives ${experienceFormat.format(updatedRow.experience)} XP. `);
   }
 
-  function announceTrainingTotal() {
+  function announceTrainingTotal(methodSummary = "") {
     const { skill, total } = selectedSkill.value;
-    announcement.value = `${experienceFormat.format(total)} banked XP in ${skill}.`;
+    announcement.value = `${methodSummary}${experienceFormat.format(total)} banked XP in ${skill}.`;
   }
 
-  function changeAltar(event) {
-    setAltar(event.target.value);
-    announceTrainingTotal();
-  }
-
-  function changeZealotPieces(event) {
-    setZealotPieces(event.target.value);
+  function updateTrainingOption(setValue, value) {
+    setValue(value);
     announceTrainingTotal();
   }
 
@@ -240,18 +236,18 @@
   function changeGear(event) {
     const { skill } = selectedSkill.value;
 
-    if (trainingGear[skill].outfit) {
+    if (activeGear.value.outfit) {
       saveOutfit(event.target.checked ? outfitPieces.map(({ name }) => name) : []);
-    } else {
-      const updatedGear = event.target.checked ? [...gear.value, skill] : gear.value.filter((name) => name !== skill);
-      setGear(updatedGear.join(","));
-      announceTrainingTotal();
+
+      return;
     }
+
+    const updatedGear = event.target.checked ? [...gear.value, skill] : gear.value.filter((name) => name !== skill);
+    updateTrainingOption(setGear, updatedGear.join(","));
   }
 
   function saveOutfit(pieces) {
-    setOutfits(JSON.stringify({ ...outfits.value, [selectedSkill.value.skill]: pieces }));
-    announceTrainingTotal();
+    updateTrainingOption(setOutfits, JSON.stringify({ ...outfits.value, [selectedSkill.value.skill]: pieces }));
   }
 
   function changeOutfitPiece(name) {
@@ -272,30 +268,13 @@
       items.add(itemId);
     }
 
-    setIgnored(JSON.stringify({ ...ignored.value, [skill]: [...items] }));
-    announceTrainingTotal();
+    updateTrainingOption(setIgnored, JSON.stringify({ ...ignored.value, [skill]: [...items] }));
   }
 
   function changeNumber(event, setValue) {
     if (event.target.reportValidity()) {
-      setValue(event.target.valueAsNumber);
-      announceTrainingTotal();
+      updateTrainingOption(setValue, event.target.valueAsNumber);
     }
-  }
-
-  function changeDemonicOffering(event) {
-    setDemonicOffering(event.target.checked);
-    announceTrainingTotal();
-  }
-
-  function changeOutputs(event) {
-    setIncludeOutputs(event.target.checked);
-    announceTrainingTotal();
-  }
-
-  function changeLevelLimit(event) {
-    setRespectLevels(event.target.checked);
-    announceTrainingTotal();
   }
 
   void loadMethods();
@@ -389,18 +368,14 @@
               </div>
             </div>
             <div
-              v-if="
-                selectedSkill.skill === 'Prayer' ||
-                trainingGear[selectedSkill.skill] ||
-                selectedSkill.level !== undefined
-              "
+              v-if="selectedSkill.skill === 'Prayer' || activeGear || selectedSkill.level !== undefined"
               class="banked-training-options"
             >
               <div v-if="selectedSkill.skill === 'Prayer'" class="banked-prayer-selectors">
                 <label class="banked-workspace-control">
                   <span>Bone offering</span>
                   <span class="select-container">
-                    <select :value="altar" @change="changeAltar">
+                    <select :value="altar" @change="updateTrainingOption(setAltar, $event.target.value)">
                       <option value="gilded">Lit gilded altar</option>
                       <option value="wilderness">Wilderness altar</option>
                       <option value="ectofuntus">Ectofuntus</option>
@@ -411,7 +386,7 @@
                 <label class="banked-workspace-control">
                   <span>Zealot's robes</span>
                   <span class="select-container">
-                    <select :value="zealotPieces" @change="changeZealotPieces">
+                    <select :value="zealotPieces" @change="updateTrainingOption(setZealotPieces, $event.target.value)">
                       <option value="0">None</option>
                       <option value="1">1 piece</option>
                       <option value="2">2 pieces</option>
@@ -425,7 +400,7 @@
                     type="checkbox"
                     :checked="demonicOffering"
                     :aria-describedby="demonicOffering ? 'banked-demonic-offering-help' : undefined"
-                    @change="changeDemonicOffering"
+                    @change="updateTrainingOption(setDemonicOffering, $event.target.checked)"
                   />
                   Demonic Offering
                 </label>
@@ -442,24 +417,24 @@
                   Requires 84 Magic, a soul rune and a wrath rune per cast.
                 </p>
               </div>
-              <div v-else-if="trainingGear[selectedSkill.skill]" class="banked-training-gear">
+              <div v-else-if="activeGear" class="banked-training-gear">
                 <label class="banked-training-checkbox">
                   <input
                     type="checkbox"
                     :checked="
-                      trainingGear[selectedSkill.skill].outfit
+                      activeGear.outfit
                         ? activeOutfit.length === outfitPieces.length
                         : gear.includes(selectedSkill.skill)
                     "
                     aria-describedby="banked-training-gear-help"
                     @change="changeGear"
                   />
-                  {{ trainingGear[selectedSkill.skill].label }}
+                  {{ activeGear.label }}
                 </label>
                 <p id="banked-training-gear-help" class="banked-experience-caption">
-                  {{ trainingGear[selectedSkill.skill].help }}
+                  {{ activeGear.help }}
                 </p>
-                <details v-if="trainingGear[selectedSkill.skill].outfit" class="banked-outfit-pieces">
+                <details v-if="activeGear.outfit" class="banked-outfit-pieces">
                   <summary>Outfit pieces</summary>
                   <div>
                     <label v-for="piece in outfitPieces" :key="piece.name" class="banked-training-checkbox">
@@ -474,7 +449,11 @@
                 </details>
               </div>
               <label v-if="selectedSkill.level !== undefined" class="banked-training-checkbox">
-                <input type="checkbox" :checked="respectLevels" @change="changeLevelLimit" />
+                <input
+                  type="checkbox"
+                  :checked="respectLevels"
+                  @change="updateTrainingOption(setRespectLevels, $event.target.checked)"
+                />
                 Respect current level
               </label>
             </div>
@@ -508,7 +487,11 @@
                   />
                 </label>
                 <label class="banked-training-checkbox">
-                  <input type="checkbox" :checked="includeOutputs" @change="changeOutputs" />
+                  <input
+                    type="checkbox"
+                    :checked="includeOutputs"
+                    @change="updateTrainingOption(setIncludeOutputs, $event.target.checked)"
+                  />
                   Include items made in this plan
                 </label>
               </div>

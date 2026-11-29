@@ -16,6 +16,89 @@ export const outfitPieces = [
   { name: "Boots", bonus: 2 },
 ];
 
+function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering }) {
+  const [name, experience, inputs, output, level, modifier] = recipe;
+  const type = modifier?.type;
+  const robeConsumption = 1 - zealotPieces / 80;
+
+  if (type === "ashes" && demonicOffering) {
+    return [
+      "Demonic Offering",
+      experience * 3,
+      inputs,
+      output,
+      level,
+      {
+        ...modifier,
+        requirements: { Magic: 84 },
+        cast: modifier.offeringCast,
+      },
+    ];
+  }
+
+  if (zealotPieces && ["ensouled-head", "bone-shards"].includes(type)) {
+    return [
+      name,
+      experience,
+      inputs,
+      output,
+      level,
+      { ...modifier, estimated: true, primaryConsumption: robeConsumption },
+    ];
+  }
+
+  if (type === "gilded-altar" && altar === "wilderness") {
+    return [
+      "Offer at the Wilderness altar",
+      experience / (robeConsumption * 0.5),
+      inputs,
+      output,
+      level,
+      { ...modifier, estimated: true },
+    ];
+  }
+
+  if (type === "gilded-altar" && altar === "sinister") {
+    return [
+      "Sinister Offering",
+      modifier.burialExperience * 3,
+      inputs,
+      output,
+      level,
+      {
+        ...modifier,
+        preferred: true,
+        requirements: { Magic: 92 },
+        cast: [
+          "Sinister Offering",
+          3,
+          [
+            [565, 1],
+            [21880, 1],
+          ],
+        ],
+      },
+    ];
+  }
+
+  if (type === "gilded-altar" && altar === "ectofuntus") {
+    return [
+      "Offer at the Ectofuntus",
+      modifier.ectofuntusExperience / robeConsumption,
+      [...inputs, [4286, 1]],
+      output,
+      level,
+      { ...modifier, preferred: true, estimated: zealotPieces > 0 },
+    ];
+  }
+
+  if (["bury-bones", "bonemeal", "gilded-altar"].includes(type)) {
+    return [name, experience / robeConsumption, inputs, output, level, { ...modifier, estimated: zealotPieces > 0 }];
+  }
+
+  return recipe;
+}
+
 export function applyTrainingOptions(
   catalogue,
   { altar = "gilded", zealotPieces = 0, gear = [], outfits = {}, demonicOffering = false },
@@ -23,118 +106,20 @@ export function applyTrainingOptions(
   const trainingCatalogue = { ...catalogue };
 
   if (altar !== "gilded" || zealotPieces > 0 || demonicOffering) {
-    trainingCatalogue.Prayer = catalogue.Prayer.map(function configurePrayer(recipe) {
-      const [name, experience, inputs, output, level, modifier] = recipe;
-      const robeConsumption = 1 - zealotPieces / 80;
-
-      if (modifier?.type === "ashes" && demonicOffering) {
-        return [
-          "Demonic Offering",
-          experience * 3,
-          inputs,
-          output,
-          level,
-          {
-            ...modifier,
-            requirements: { Magic: 84 },
-            cast: modifier.offeringCast,
-          },
-        ];
-      }
-
-      if (zealotPieces && ["ensouled-head", "bone-shards"].includes(modifier?.type)) {
-        return [
-          name,
-          experience,
-          inputs,
-          output,
-          level,
-          {
-            ...modifier,
-            estimated: true,
-            primaryConsumption: robeConsumption,
-          },
-        ];
-      }
-
-      if (["bury-bones", "bonemeal"].includes(modifier?.type)) {
-        return [
-          name,
-          experience / robeConsumption,
-          inputs,
-          output,
-          level,
-          { ...modifier, estimated: zealotPieces > 0 },
-        ];
-      }
-
-      if (modifier?.type !== "gilded-altar") {
-        return recipe;
-      }
-
-      if (altar === "wilderness") {
-        return [
-          "Offer at the Wilderness altar",
-          experience / (robeConsumption * 0.5),
-          inputs,
-          output,
-          level,
-          {
-            ...modifier,
-            estimated: true,
-          },
-        ];
-      }
-
-      if (altar === "sinister") {
-        return [
-          "Sinister Offering",
-          modifier.burialExperience * 3,
-          inputs,
-          output,
-          level,
-          {
-            ...modifier,
-            preferred: true,
-            requirements: { Magic: 92 },
-            cast: [
-              "Sinister Offering",
-              3,
-              [
-                [565, 1],
-                [21880, 1],
-              ],
-            ],
-          },
-        ];
-      }
-
-      if (altar === "ectofuntus") {
-        return [
-          "Offer at the Ectofuntus",
-          modifier.ectofuntusExperience / robeConsumption,
-          [...inputs, [4286, 1]],
-          output,
-          level,
-          { ...modifier, preferred: true, estimated: zealotPieces > 0 },
-        ];
-      }
-
-      return [name, experience / robeConsumption, inputs, output, level, { ...modifier, estimated: zealotPieces > 0 }];
-    });
+    const prayerOptions = { altar, zealotPieces, demonicOffering };
+    trainingCatalogue.Prayer = catalogue.Prayer.map((recipe) => configurePrayerRecipe(recipe, prayerOptions));
   }
 
   for (const [skill, option] of Object.entries(trainingGear)) {
     const pieces = outfits[skill];
-    const enabled = gear.includes(skill);
-    const bonus =
-      option.outfit && pieces
-        ? pieces.length === outfitPieces.length
+    let bonus = gear.includes(skill) ? 25 : 0;
+
+    if (option.outfit && pieces) {
+      bonus =
+        pieces.length === outfitPieces.length
           ? 25
-          : outfitPieces.reduce((total, piece) => total + (pieces.includes(piece.name) ? piece.bonus : 0), 0)
-        : enabled
-          ? 25
-          : 0;
+          : outfitPieces.reduce((total, piece) => total + (pieces.includes(piece.name) ? piece.bonus : 0), 0);
+    }
 
     if (!bonus) {
       continue;

@@ -90,6 +90,58 @@ function prepareMethods(recipes, { level, levels, boost }) {
   });
 }
 
+function preparationExperience(methods, selected, stock, excluded) {
+  const recipesByPrimary = Map.groupBy(methods, ({ primary }) => primary);
+  const experienceByMethod = new Map();
+
+  for (const method of methods) {
+    if (method.experience || !method.output) {
+      continue;
+    }
+
+    const [product, quantity] = method.output;
+    const nextRecipes = recipesByPrimary.get(product) ?? [];
+    const selectedIndex = selected.get(product);
+    const bestExperience = Math.max(
+      0,
+      ...nextRecipes.map(function achievableRate(next) {
+        if (next.lock || (selectedIndex !== undefined && selectedIndex !== next.index)) {
+          return 0;
+        }
+
+        const hasSecondaries = next.costs
+          .slice(1)
+          .every(([itemId, units]) => !excluded?.has(itemId) && (stock.get(itemId) ?? 0) >= units);
+
+        return hasSecondaries ? next.experience / next.inputs[0][1] : 0;
+      }),
+    );
+    experienceByMethod.set(method, bestExperience * quantity);
+  }
+
+  return experienceByMethod;
+}
+
+function allocateCasts(method, batches, stock, castSlots, excluded) {
+  const [spell, capacity, reagents] = method.modifier.cast;
+  const availableSlots = castSlots.get(spell) ?? 0;
+  const possibleCasts = Math.min(
+    ...reagents.map(([itemId, quantity]) =>
+      excluded?.has(itemId) ? 0 : Math.floor((stock.get(itemId) ?? 0) / (quantity * ingredientUnitsPerItem) + 1e-9),
+    ),
+  );
+  const allocatedBatches = Math.min(batches, availableSlots + possibleCasts * capacity);
+  const castsUsed = Math.ceil(Math.max(0, allocatedBatches - availableSlots) / capacity);
+  castSlots.set(spell, availableSlots + castsUsed * capacity - allocatedBatches);
+  method.casts += castsUsed;
+
+  for (const [itemId, quantity] of reagents) {
+    stock.set(itemId, (stock.get(itemId) ?? 0) - quantity * ingredientUnitsPerItem * castsUsed);
+  }
+
+  return allocatedBatches;
+}
+
 function allocate(supplies, methods, { choices, excluded, includeOutputs = true }) {
   const stock = new Map(
     [...supplies].map(([itemId, { quantity }]) => [itemId, Math.round(quantity * ingredientUnitsPerItem)]),
@@ -101,44 +153,15 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
   );
   const selected = new Map([...preferred, ...choices]);
   const ingredientIds = new Set(methods.flatMap(({ inputs }) => inputs.map(([itemId]) => itemId)));
-  const prepValues = new Map();
-
-  if (includeOutputs) {
-    const recipesByPrimary = Map.groupBy(methods, ({ primary }) => primary);
-
-    for (const method of methods) {
-      if (method.experience || !method.output) {
-        continue;
-      }
-
-      const [product, quantity] = method.output;
-      const nextRecipes = recipesByPrimary.get(product) ?? [];
-      const nextExperience = Math.max(
-        0,
-        ...nextRecipes.map(function achievableRate(next) {
-          const choice = selected.get(product);
-          const hasSecondaries = next.costs
-            .slice(1)
-            .every(([id, units]) => !excluded?.has(id) && (stock.get(id) ?? 0) >= units);
-
-          return next.lock || (choice !== undefined && choice !== next.index) || !hasSecondaries
-            ? 0
-            : next.experience / next.inputs[0][1];
-        }),
-      );
-      prepValues.set(method, nextExperience * quantity);
-    }
-  }
+  const preparationValues = includeOutputs ? preparationExperience(methods, selected, stock, excluded) : new Map();
 
   methods.sort(function rankMethods(left, right) {
-    const chosenLeft = choices?.get(left.primary) === left.index;
-    const chosenRight = choices?.get(right.primary) === right.index;
+    const chosenLeft = choices.get(left.primary) === left.index;
+    const chosenRight = choices.get(right.primary) === right.index;
+    const leftRate = (preparationValues.get(left) ?? left.experience) / left.inputs[0][1];
+    const rightRate = (preparationValues.get(right) ?? right.experience) / right.inputs[0][1];
 
-    return (
-      Number(chosenRight) - Number(chosenLeft) ||
-      (prepValues.get(right) ?? right.experience) / right.inputs[0][1] -
-        (prepValues.get(left) ?? left.experience) / left.inputs[0][1]
-    );
+    return Number(chosenRight) - Number(chosenLeft) || rightRate - leftRate;
   });
 
   let producedIngredients;
@@ -165,24 +188,9 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
           return index === 0 && method.modifier?.primaryConsumption ? available : Math.floor(available + 1e-9);
         }),
       );
-      const cast = method.modifier?.cast;
 
-      if (cast && batches > 0) {
-        const [spell, capacity, reagents] = cast;
-        const availableSlots = castSlots.get(spell) ?? 0;
-        const possibleCasts = Math.min(
-          ...reagents.map(([id, quantity]) =>
-            excluded?.has(id) ? 0 : Math.floor((stock.get(id) ?? 0) / (quantity * ingredientUnitsPerItem) + 1e-9),
-          ),
-        );
-        batches = Math.min(batches, availableSlots + possibleCasts * capacity);
-        const castsUsed = Math.ceil(Math.max(0, batches - availableSlots) / capacity);
-        castSlots.set(spell, availableSlots + castsUsed * capacity - batches);
-        method.casts += castsUsed;
-
-        for (const [itemId, quantity] of reagents) {
-          stock.set(itemId, (stock.get(itemId) ?? 0) - quantity * ingredientUnitsPerItem * castsUsed);
-        }
+      if (method.modifier?.cast && batches > 0) {
+        batches = allocateCasts(method, batches, stock, castSlots, excluded);
       }
 
       if (batches < 1e-9) {

@@ -208,12 +208,14 @@
 
     choices.get(skill).set(itemId, methodIndex);
     const updatedRow = selectedSkill.value.rows.find((row) => row.itemId === itemId);
-    announceTrainingTotal(`${updatedRow.method.name} gives ${experienceFormat.format(updatedRow.experience)} XP. `);
+    announceTrainingTotal(
+      `${updatedRow.method.name} gives ${experienceFormat.format(Math.floor(updatedRow.experience))} XP. `,
+    );
   }
 
   function announceTrainingTotal(methodSummary = "") {
     const { skill, total } = selectedSkill.value;
-    announcement.value = `${methodSummary}${experienceFormat.format(total)} banked XP in ${skill}.`;
+    announcement.value = `${methodSummary}${experienceFormat.format(Math.floor(total))} banked XP in ${skill}.`;
   }
 
   function updateTrainingOption(setValue, value) {
@@ -342,7 +344,7 @@
           >
             <CachedImage :src="skillIcons[skill]" alt="" width="21" height="21" />
             <span>{{ skill }}</span>
-            <small>{{ experienceFormat.format(total) }} XP</small>
+            <small>{{ experienceFormat.format(Math.floor(total)) }} XP</small>
           </button>
         </div>
 
@@ -355,7 +357,7 @@
               <div class="banked-training-score-text">
                 <h3 id="banked-training-skill">{{ selectedSkill.skill }}</h3>
                 <p class="banked-experience-total">
-                  <strong>{{ experienceFormat.format(selectedSkill.total) }}</strong> <span>banked XP</span>
+                  <strong>{{ experienceFormat.format(Math.floor(selectedSkill.total)) }}</strong> <span>banked XP</span>
                 </p>
                 <p v-if="!member" class="banked-experience-caption">Assumes the required skill levels.</p>
                 <p v-else-if="selectedSkill.level === undefined" class="banked-experience-caption">

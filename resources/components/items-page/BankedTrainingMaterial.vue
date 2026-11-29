@@ -62,7 +62,8 @@
         <strong v-if="row.excluded">Excluded</strong>
         <template v-else>
           <span v-if="row.method.experience" class="banked-experience-value">
-            {{ format.format(row.experience) }} <small>{{ row.method.modifier?.estimated ? "avg. XP" : "XP" }}</small>
+            {{ format.format(Math.floor(row.experience)) }}
+            <small>{{ row.method.modifier?.estimated ? "avg. XP" : "XP" }}</small>
           </span>
           <span v-else>Preparation</span>
           <span>{{ format.format(row.ready) }} ready</span>

@@ -123,20 +123,6 @@
   object-fit: contain;
 }
 
-#app-navigation #app-navigation-nav .nav-wrapped-link {
-  border-color: #91784e;
-  border-image: none;
-  background: #1a2e40;
-  color: #f2c77e;
-  font-weight: 700;
-}
-
-#app-navigation #app-navigation-nav .nav-wrapped-link:is(:hover, :focus-visible) {
-  border-color: #f2c77e;
-  background: #263d51;
-  color: #ffe0a5;
-}
-
 .nav-wrapped-link .nav-tool-icon {
   display: block;
   image-rendering: pixelated;

@@ -5,11 +5,13 @@
   import { useGameDataStore } from "../../stores/game-data";
   import { useImageStore } from "../../stores/images";
   import { getBossIcon } from "../../game/boss-icons";
+  import { playerIconPath } from "../../game/member-colors";
   import { skillIcons } from "../../game/skill";
   import CachedImage from "../cached-image/CachedImage.vue";
+  import PlayerIcon from "../player-icon/PlayerIcon.vue";
   import { useWrappedInvitation, wrappedHelm } from "./use-wrapped-invitation";
   import { buildWrapped, wrappedActivityStart } from "./wrapped-data";
-  import { compact, date, makeWrappedCard, number, playerColor } from "./wrapped-card";
+  import { compact, date, makeWrappedCard, number } from "./wrapped-card";
   import "./wrapped.css";
 
   const chapterNames = ["Overview", "XP", "Skills", "Players", "Activity", "Collection", "Keepsake"];
@@ -293,7 +295,11 @@
       };
 
       try {
-        const blob = await makeWrappedCard({ ...details, helmSource: await imageStore.getImageUrl(wrappedHelm) });
+        const [helmSource, playerIconSource] = await Promise.all([
+          imageStore.getImageUrl(wrappedHelm),
+          imageStore.getImageUrl(playerIconPath),
+        ]);
+        const blob = await makeWrappedCard({ ...details, helmSource, playerIconSource });
 
         if (!cancelled) {
           url = URL.createObjectURL(blob);
@@ -387,12 +393,17 @@
             <p class="wrapped-label">Group XP gained</p>
             <strong class="wrapped-total" :title="number(recap.experience)">{{ compact(recap.experience) }}</strong>
             <div v-for="player in recap.members" :key="player.id" class="wrapped-bar-row">
-              <div><span>{{ player.name }}</span><strong>{{ number(player.experience) }} XP</strong></div>
+              <div>
+                <span class="wrapped-player-name">
+                  <PlayerIcon :name="player.name" aria-hidden="true" />{{ player.name }}
+                </span>
+                <strong>{{ number(player.experience) }} XP</strong>
+              </div>
               <span class="wrapped-bar" aria-hidden="true">
                 <span
                   :style="{
                     width: `${percent(player.experience, recap.experience)}%`,
-                    backgroundColor: playerColor(player),
+                    filter: `hue-rotate(${player.hue}deg)`,
                   }"
                 />
               </span>
@@ -427,9 +438,9 @@
                 v-for="player in recap.members"
                 :key="player.id"
                 :aria-pressed="member.id === player.id"
-                :style="{ '--player-color': playerColor(player) }"
                 @click="selectedMember = player.id"
               >
+                <PlayerIcon :name="player.name" aria-hidden="true" />
                 {{ player.name }}
               </button>
             </div>
@@ -489,7 +500,10 @@
                 <h2>{{ bestDrop.name }}</h2>
                 <strong>{{ number(bestDrop.value) }} GP</strong>
                 <p class="wrapped-caption">
-                  <span v-if="bestDrop.member">{{ bestDrop.member }}<br /></span>{{ bestDrop.source }}
+                  <span v-if="bestDrop.member" class="wrapped-player-name">
+                    <PlayerIcon :name="bestDrop.member" aria-hidden="true" />{{ bestDrop.member }}
+                  </span>
+                  {{ bestDrop.source }}
                 </p>
               </div>
             </article>
@@ -558,7 +572,9 @@
             </ul>
             <dl class="wrapped-list">
               <div v-for="player in recap.members" :key="player.id">
-                <dt>{{ player.name }}</dt>
+                <dt class="wrapped-player-name">
+                  <PlayerIcon :name="player.name" aria-hidden="true" />{{ player.name }}
+                </dt>
                 <dd>{{ number(player.collectionCount) }} slots</dd>
               </div>
             </dl>

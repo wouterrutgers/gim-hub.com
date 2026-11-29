@@ -23,7 +23,7 @@
       <h2 id="wrapped-invitation-title">Your {{ year }} Wrapped is here</h2>
       <p>See your group’s biggest grinds and drops.</p>
     </div>
-    <RouterLink class="wrapped-invitation-open" to="/group/wrapped">Open Wrapped</RouterLink>
+    <RouterLink class="men-button button-primary wrapped-invitation-open" to="/group/wrapped">Open Wrapped</RouterLink>
     <button
       class="wrapped-invitation-dismiss dialog-close"
       type="button"

@@ -22,6 +22,7 @@ const bankedContainers = [
   "Cargo holds",
 ];
 const ingredientUnitsPerItem = 100_000;
+const coinsId = 995;
 const bucketOfSandId = 1783;
 const emptyBucketId = 1925;
 const looseSandId = 6958;
@@ -84,6 +85,8 @@ function prepareMethods(recipes, { level, levels, boost }) {
       modifier,
       lock,
       primary: inputs[0][0],
+      preparationCoinCost:
+        !experience && output ? (inputs.find(([itemId]) => itemId === coinsId)?.[1] ?? 0) / inputs[0][1] : 0,
       batches: 0,
       casts: 0,
     };
@@ -161,7 +164,11 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
     const leftRate = (preparationValues.get(left) ?? left.experience) / left.inputs[0][1];
     const rightRate = (preparationValues.get(right) ?? right.experience) / right.inputs[0][1];
 
-    return Number(chosenRight) - Number(chosenLeft) || rightRate - leftRate;
+    return (
+      Number(chosenRight) - Number(chosenLeft) ||
+      rightRate - leftRate ||
+      left.preparationCoinCost - right.preparationCoinCost
+    );
   });
 
   let producedIngredients;
@@ -227,9 +234,20 @@ function earnedExperience(method, multiplier) {
 export function calculateSkillExperience(
   supplies,
   recipes,
-  { choices = new Map(), level = Infinity, levels, boost = 0, excluded, includeOutputs, multiplier = 1 } = {},
+  {
+    choices = new Map(),
+    level = Infinity,
+    levels,
+    boost = 0,
+    plankMethod = "sawmill",
+    excluded,
+    includeOutputs,
+    multiplier = 1,
+  } = {},
 ) {
-  const methods = prepareMethods(recipes, { level, levels, boost });
+  const methods = prepareMethods(recipes, { level, levels, boost }).filter(
+    ({ modifier }) => !modifier?.plankMethod || modifier.plankMethod === plankMethod,
+  );
   const methodsByItem = Map.groupBy(methods, ({ primary }) => primary);
   const { stock, produced, selected, castSlots } = allocate(supplies, methods, { choices, excluded, includeOutputs });
   const rows = [];
@@ -269,7 +287,7 @@ export function calculateSkillExperience(
         method,
         ready: method.batches * (method.output?.[1] ?? primaryPerBatch / ingredientUnitsPerItem),
         experience: rowExperience / 1000,
-        materials: describeMaterials(method, targetBatches, stock, castSlots, excluded),
+        materials: describeMaterials(method, targetBatches, { supplies, stock, produced, castSlots, excluded }),
         locked: Boolean(method.lock),
         excluded: excluded?.has(itemId),
         usedElsewhere: remainingPrimary === 0 && method.batches === 0,
@@ -282,14 +300,23 @@ export function calculateSkillExperience(
   return { total: experience / 1000, rows };
 }
 
-function describeMaterials(method, targetBatches, stock, castSlots, excluded) {
-  const materials = method.costs.map(function describeIngredient([itemId, perBatch]) {
-    const requiredUnits = targetBatches * perBatch;
-    const availableUnits = excluded?.has(itemId) ? 0 : (stock.get(itemId) ?? 0) + method.batches * perBatch;
+function describeMaterials(method, targetBatches, { supplies, stock, produced, castSlots, excluded }) {
+  function describeIngredient(itemId, requiredUnits, usedUnits) {
+    const remainingUnits = stock.get(itemId) ?? 0;
+    const initialQuantity = (supplies.get(itemId)?.quantity ?? 0) + (produced.get(itemId) ?? 0);
+    const usedElsewhere = Math.max(
+      0,
+      Math.round(initialQuantity - (remainingUnits + usedUnits) / ingredientUnitsPerItem),
+    );
+    const availableUnits = excluded?.has(itemId) ? 0 : remainingUnits + usedUnits;
     const required = Math.ceil(requiredUnits / ingredientUnitsPerItem - 1e-9);
     const missing = Math.max(0, Math.ceil((requiredUnits - availableUnits) / ingredientUnitsPerItem - 1e-9));
 
-    return { itemId, required, missing };
+    return { itemId, required, missing, usedElsewhere };
+  }
+
+  const materials = method.costs.map(function describeInput([itemId, perBatch]) {
+    return describeIngredient(itemId, targetBatches * perBatch, method.batches * perBatch);
   });
 
   if (method.modifier?.cast) {
@@ -298,14 +325,9 @@ function describeMaterials(method, targetBatches, stock, castSlots, excluded) {
     const casts = Math.ceil(remaining / capacity);
 
     for (const [itemId, quantity] of reagents) {
-      const required = (method.casts + casts) * quantity;
-      const available = excluded?.has(itemId)
-        ? 0
-        : Math.floor((stock.get(itemId) ?? 0) / ingredientUnitsPerItem + 1e-9);
-      const missing = Math.max(0, casts * quantity - available);
-
-      if (required) {
-        materials.push({ itemId, required, missing });
+      if (method.casts + casts > 0) {
+        const unitsPerCast = quantity * ingredientUnitsPerItem;
+        materials.push(describeIngredient(itemId, (method.casts + casts) * unitsPerCast, method.casts * unitsPerCast));
       }
     }
   }

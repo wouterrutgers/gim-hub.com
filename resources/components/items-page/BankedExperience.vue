@@ -31,6 +31,11 @@
     defaultValue: "gilded",
     validator: (value) => (["gilded", "wilderness", "ectofuntus", "sinister"].includes(value) ? value : undefined),
   });
+  const [plankMethod, setPlankMethod] = useLocalStorage({
+    key: "banked-experience-plank-method",
+    defaultValue: "sawmill",
+    validator: (value) => (["sawmill", "plank-make"].includes(value) ? value : undefined),
+  });
   const [zealotPieces, setZealotPieces] = useLocalStorage({
     key: "banked-experience-zealot-pieces",
     defaultValue: 0,
@@ -114,6 +119,7 @@
         level: respectLevels.value ? current?.levelReal : undefined,
         levels: respectLevels.value ? memberLevels.value : undefined,
         boost: boost.value,
+        plankMethod: plankMethod.value,
         includeOutputs: includeOutputs.value,
         multiplier: multiplier.value,
         excluded: excluded.value[skill],
@@ -371,6 +377,24 @@
               v-if="selectedSkill.skill === 'Prayer' || activeGear || selectedSkill.level !== undefined"
               class="banked-training-options"
             >
+              <label
+                v-if="selectedSkill.skill === 'Construction'"
+                class="banked-workspace-control"
+                for="banked-plank-method"
+              >
+                <span>Make planks with</span>
+                <span class="select-container">
+                  <select
+                    id="banked-plank-method"
+                    name="plank-method"
+                    :value="plankMethod"
+                    @change="updateTrainingOption(setPlankMethod, $event.target.value)"
+                  >
+                    <option value="sawmill">Sawmill</option>
+                    <option value="plank-make">Plank Make</option>
+                  </select>
+                </span>
+              </label>
               <div v-if="selectedSkill.skill === 'Prayer'" class="banked-prayer-selectors">
                 <label class="banked-workspace-control">
                   <span>Bone offering</span>

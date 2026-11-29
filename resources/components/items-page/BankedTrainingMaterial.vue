@@ -78,9 +78,12 @@
             <strong>{{ itemName(ingredient.itemId) }}</strong>
             <span :class="{ 'banked-ingredient-missing': ingredient.missing }">
               {{ format.format(ingredient.required - ingredient.missing) }} /
-              {{ format.format(ingredient.required) }} available
+              {{ format.format(ingredient.required) }} available for this method
             </span>
           </div>
+          <p v-if="ingredient.usedElsewhere">
+            {{ format.format(ingredient.usedElsewhere) }} assigned to other methods in this plan
+          </p>
           <ul v-if="supplies.has(ingredient.itemId)" class="banked-training-locations" role="list">
             <li
               v-for="{ owner, container, quantity, itemId } in supplies.get(ingredient.itemId).locations"

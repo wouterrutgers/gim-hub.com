@@ -35,6 +35,44 @@ it("counts cleaning herbs and limits potion XP to the available secondary ingred
   expect(estimate.total).toBe(322.5);
 });
 
+it("explains why banked seeds are unavailable for a lower tier birdhouse", function sharedBirdhouseSeeds() {
+  const stock = new Map([
+    [1511, new Map([["Alice", { Bank: 149 }]])],
+    [19669, new Map([["Alice", { Bank: 1 }]])],
+    [5311, new Map([["Alice", { "Seed Vault": 7 }]])],
+    [5318, new Map([["Alice", { Bank: 1 }]])],
+  ]);
+
+  const estimate = calculateSkillExperience(bankedSupplies(stock, undefined, aliases), recipes.Hunter);
+
+  expect(estimate.rows.find(({ itemId }) => itemId === 1511)).toMatchObject({
+    ready: 0,
+    materials: [{ missing: 0 }, { itemId: 5318, required: 1490, missing: 1485, usedElsewhere: 10 }],
+  });
+});
+
+it("plans a single conversion per log and defaults to the sawmill", function plankPreparation() {
+  const supplies = new Map([
+    [6333, { quantity: 20 }],
+    [995, { quantity: 2499 }],
+    [9075, { quantity: 6 }],
+    [561, { quantity: 3 }],
+    [557, { quantity: 45 }],
+  ]);
+
+  const sawmill = calculateSkillExperience(supplies, recipes.Construction);
+  const plankMake = calculateSkillExperience(supplies, recipes.Construction, { plankMethod: "plank-make" });
+
+  expect(sawmill.rows.filter(({ itemId }) => itemId === 6333)).toMatchObject([
+    { method: { name: "Teak Plank" }, ready: 4 },
+  ]);
+  expect(plankMake.rows.filter(({ itemId }) => itemId === 6333)).toMatchObject([
+    { method: { name: "Teak Plank Make" }, ready: 3 },
+  ]);
+  expect(sawmill.rows.find(({ itemId }) => itemId === 8780)?.fromPlan).toBe(4);
+  expect(plankMake.rows.find(({ itemId }) => itemId === 8780)?.fromPlan).toBe(3);
+});
+
 it("limits Crafting XP from Sandstorm to the buckets each player can collect", function sandstormBuckets() {
   const stock = new Map([
     [1781, new Map([["Alice", { Bank: 20 }]])],

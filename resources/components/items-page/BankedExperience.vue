@@ -133,6 +133,8 @@
     });
   });
   const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
+  const hasExcludedMaterials = computed(() => Boolean(excluded.value[selectedSkill.value?.skill]?.size));
+  const hasIncludedMaterials = computed(() => selectedSkill.value?.rows.some(({ excluded }) => !excluded));
   const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
 
   const activeOutfit = computed(function selectedOutfit() {
@@ -274,7 +276,24 @@
       items.add(itemId);
     }
 
-    updateTrainingOption(setIgnored, JSON.stringify({ ...ignored.value, [skill]: [...items] }));
+    saveExcludedMaterials(items);
+  }
+
+  function selectAllMaterials() {
+    if (hasExcludedMaterials.value) {
+      saveExcludedMaterials([]);
+    }
+  }
+
+  function deselectAllMaterials() {
+    if (hasIncludedMaterials.value) {
+      const { skill, rows } = selectedSkill.value;
+      saveExcludedMaterials(new Set([...(ignored.value[skill] ?? []), ...rows.map(({ itemId }) => itemId)]));
+    }
+  }
+
+  function saveExcludedMaterials(items) {
+    updateTrainingOption(setIgnored, JSON.stringify({ ...ignored.value, [selectedSkill.value.skill]: [...items] }));
   }
 
   function changeBoost(event) {
@@ -517,7 +536,27 @@
           </div>
 
           <section aria-labelledby="banked-materials-heading">
-            <h4 id="banked-materials-heading">Training materials</h4>
+            <header class="banked-materials-header">
+              <h4 id="banked-materials-heading">Training materials</h4>
+              <div v-if="selectedSkill.rows.length" class="banked-materials-actions">
+                <button
+                  type="button"
+                  class="men-button small"
+                  :aria-disabled="!hasExcludedMaterials"
+                  @click="selectAllMaterials"
+                >
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  class="men-button small"
+                  :aria-disabled="!hasIncludedMaterials"
+                  @click="deselectAllMaterials"
+                >
+                  Deselect all
+                </button>
+              </div>
+            </header>
             <div v-if="selectedSkill.rows.length" class="banked-training-ledger">
               <div class="banked-training-columns" aria-hidden="true">
                 <span>Include</span>

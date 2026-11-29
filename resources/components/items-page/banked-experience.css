@@ -318,10 +318,33 @@
   border-color: var(--invalid);
 }
 
-#banked-materials-heading {
+.banked-materials-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   margin-block-end: 7px;
+}
+
+#banked-materials-heading {
   color: var(--text);
   font-size: 1.12em;
+}
+
+.banked-materials-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.banked-materials-actions .men-button {
+  min-block-size: var(--banked-control-size);
+}
+
+.banked-materials-actions .men-button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .banked-training-ledger {

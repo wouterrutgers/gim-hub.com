@@ -96,7 +96,7 @@ it("recaps observed gains and retained activity without treating account totals 
   ]);
   expect(recap.skills[0]).toEqual({ skill: "Attack", experience: 500 });
   expect(recap.recent.bosses).toEqual([{ name: "Vorkath", type: "kill", count: 5 }]);
-  expect(recap.recent.start.toISOString()).toBe("2026-10-20T00:00:00.000Z");
+  expect(recap.recent.start.toISOString()).toBe("2026-09-24T12:00:00.000Z");
   expect(recap.recent.bestDrop.id).toBe(4);
   expect(recap.recent.unlocks).toBe(1);
   expect(recap.collection.unique).toBe(2);

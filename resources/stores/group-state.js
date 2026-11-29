@@ -117,12 +117,13 @@ function createMemberStates(oldState, memberNames, update) {
 
   for (const memberName of memberNames) {
     const stateUpdate = update.get(memberName);
+    const previousByName = oldState.memberStates.get(memberName);
     const oldMemberState =
       stateUpdate?.id === undefined
-        ? oldState.memberStates.get(memberName)
-        : [...oldState.memberStates.values()].find(function sameMember(member) {
+        ? previousByName
+        : ([...oldState.memberStates.values()].find(function sameMember(member) {
             return member.id === stateUpdate.id;
-          });
+          }) ?? (previousByName?.id === undefined ? previousByName : undefined));
 
     if (stateUpdate || !oldMemberState) {
       memberStates.set(memberName, {

@@ -2,6 +2,10 @@ import { skillsInBackendOrder } from "../../api/requests/group-data";
 import { decomposeExperience } from "../../game/skill";
 import { samplesForRange } from "../skill-graph/skill-graph-data";
 
+export function wrappedActivityStart({ start, end }) {
+  return new Date(Math.max(start.getTime(), end.getTime() - 30 * 86_400_000));
+}
+
 export function buildWrapped({ history, memberStates, memberColors, collections, entries }) {
   const members = [];
   const collectionItems = new Map();
@@ -47,9 +51,13 @@ export function buildWrapped({ history, memberStates, memberColors, collections,
       ninetynines: gains.filter(function reachedNinetyNine(gain) {
         return gain.maxed;
       }).length,
-      skills: gains.sort(function biggestGain(left, right) {
-        return right.experience - left.experience;
-      }),
+      skills: gains
+        .filter(function gainedExperience(gain) {
+          return gain.experience > 0;
+        })
+        .sort(function biggestGain(left, right) {
+          return right.experience - left.experience;
+        }),
       collectionCount: obtained.length,
     });
   }
@@ -60,9 +68,9 @@ export function buildWrapped({ history, memberStates, memberColors, collections,
       experience: members.reduce(function sum(total, member) {
         return (
           total +
-          member.skills.find(function matches(gain) {
+          (member.skills.find(function matches(gain) {
             return gain.skill === skill;
-          }).experience
+          })?.experience ?? 0)
         );
       }, 0),
     };
@@ -74,9 +82,9 @@ export function buildWrapped({ history, memberStates, memberColors, collections,
     return right.experience - left.experience;
   });
 
-  const recentStart = new Date(Math.max(history.start.getTime(), history.end.getTime() - 30 * 86_400_000));
+  const recentStart = wrappedActivityStart(history);
   const activity = entries.filter(function inPeriod(entry) {
-    return entry.started_at >= recentStart && entry.occurred_at <= history.end;
+    return !entry.is_weekly && entry.started_at >= recentStart && entry.occurred_at <= history.end;
   });
   const bosses = new Map();
   const quests = new Set();
@@ -113,7 +121,9 @@ export function buildWrapped({ history, memberStates, memberColors, collections,
 
   return {
     members,
-    skills,
+    skills: skills.filter(function gainedExperience(skill) {
+      return skill.experience > 0;
+    }),
     experience: members.reduce(function sum(total, member) {
       return total + member.experience;
     }, 0),
@@ -124,17 +134,8 @@ export function buildWrapped({ history, memberStates, memberColors, collections,
       return total + member.ninetynines;
     }, 0),
     recent: {
-      start: activity.length
-        ? new Date(
-            Math.min(
-              ...activity.map(function startTime(entry) {
-                return entry.started_at;
-              }),
-            ),
-          )
-        : recentStart,
-      end: history.end,
-      hasActivity: activity.length > 0,
+      start: recentStart,
+      hasHighlights: Boolean(bestDrop || bosses.size || quests.size || diaries.size || unlocks.size),
       bosses: [...bosses.values()].sort(function mostCompletions(left, right) {
         return right.count - left.count;
       }),

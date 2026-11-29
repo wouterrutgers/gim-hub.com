@@ -1,0 +1,247 @@
+import { expect, it } from "vite-plus/test";
+import { aliases, recipes } from "../../assets/data/banked_experience.json";
+import { bankedSupplies, calculateSkillExperience } from "../../game/banked-experience";
+import { applyTrainingOptions } from "../../game/banked-experience-options";
+
+it("estimates separate uses for the same logs and optionally includes the bows made during fletching", function sharedLogs() {
+  const stock = new Map([
+    [
+      1515,
+      new Map([
+        ["Alice", { Bank: 3, "Log basket": 2, Inventory: 50 }],
+        ["@SHARED", { Bank: 1 }],
+      ]),
+    ],
+    [1777, new Map([["Bob", { "Bow string spool": 3 }]])],
+  ]);
+
+  const supplies = bankedSupplies(stock);
+
+  expect(calculateSkillExperience(supplies, recipes.Firemaking).total).toBe(11340);
+  expect(calculateSkillExperience(supplies, recipes.Fletching).total).toBe(4425);
+  expect(calculateSkillExperience(supplies, recipes.Fletching, { includeOutputs: false }).total).toBe(4200);
+});
+
+it("counts cleaning herbs and limits potion XP to the available secondary ingredients", function availableSecondaries() {
+  const stock = new Map([
+    [207, new Map([["Alice", { Bank: 5, "Herb sack": 3 }]])],
+    [227, new Map([["Alice", { Bank: 20 }]])],
+    [231, new Map([["Bob", { "Reagent pouch": 3 }]])],
+  ]);
+
+  const estimate = calculateSkillExperience(bankedSupplies(stock), recipes.Herblore, { level: 38 });
+
+  expect(estimate.rows.find(({ method }) => method.name === "Prayer potion").experience).toBe(262.5);
+  expect(estimate.total).toBe(322.5);
+});
+
+it("limits Crafting XP from Sandstorm to the buckets each player can collect", function sandstormBuckets() {
+  const stock = new Map([
+    [1781, new Map([["Alice", { Bank: 20 }]])],
+    [1783, new Map([["Alice", { Bank: 2 }]])],
+    [1925, new Map([["Alice", { Sandstorm: 3 }]])],
+    [
+      6958,
+      new Map([
+        ["Alice", { Sandstorm: 8 }],
+        ["Bob", { Sandstorm: 4 }],
+      ]),
+    ],
+  ]);
+
+  const estimate = calculateSkillExperience(bankedSupplies(stock), recipes.Crafting);
+
+  expect(estimate.rows.find(({ method }) => method.name === "Smelt molten glass")).toMatchObject({
+    ready: 5,
+    experience: 100,
+  });
+});
+
+it("uses up to 400 shards per jug of banked wine and counts the last partial jug", function wineCapacity() {
+  const stock = new Map([
+    [29381, new Map([["Alice", { Bank: 425 }]])],
+    [29384, new Map([["Alice", { Inventory: 1 }]])],
+    [1993, new Map([["@SHARED", { Bank: 1 }]])],
+  ]);
+
+  const estimate = calculateSkillExperience(bankedSupplies(stock, undefined, aliases), recipes.Prayer);
+
+  expect(estimate.total).toBe(2525);
+  expect(estimate.rows.map(({ ready }) => ready).sort((left, right) => left - right)).toEqual([25, 400]);
+});
+
+it("uses the Wilderness altar average only for bones assigned to the altar", function wildernessOfferings() {
+  const stock = new Map([
+    [536, new Map([["Alice", { Bank: 100 }]])],
+    [526, new Map([["Alice", { Bank: 10 }]])],
+    [25766, new Map([["Alice", { Bank: 3 }]])],
+  ]);
+  const supplies = bankedSupplies(stock);
+  const trainingCatalogue = applyTrainingOptions(recipes, { altar: "wilderness" });
+  const prayer = trainingCatalogue.Prayer;
+  const buryDragonBones = prayer.findIndex(([name, , [[itemId]]]) => name === "Bury bones" && itemId === 536);
+
+  const gilded = calculateSkillExperience(supplies, recipes.Prayer);
+  const wilderness = calculateSkillExperience(supplies, prayer);
+  const withBurial = calculateSkillExperience(supplies, prayer, { choices: new Map([[536, buryDragonBones]]) });
+
+  expect(gilded.total).toBe(25387);
+  expect(wilderness.total).toBe(50744);
+  expect(withBurial.total).toBe(7544);
+});
+
+it("stacks Zealot's robes with the Wilderness altar and limits Ectofuntus to available slime", function prayerOptions() {
+  const stock = new Map([
+    [536, new Map([["Alice", { Bank: 95 }]])],
+    [4286, new Map([["@SHARED", { Bank: 20 }]])],
+  ]);
+  const supplies = bankedSupplies(stock);
+  const wilderness = applyTrainingOptions(recipes, { altar: "wilderness", zealotPieces: 4 });
+  const ectofuntus = applyTrainingOptions(recipes, { altar: "ectofuntus" });
+
+  expect(calculateSkillExperience(supplies, wilderness.Prayer).total).toBe(50400);
+  const ectofuntusEstimate = calculateSkillExperience(supplies, ectofuntus.Prayer);
+  expect(ectofuntusEstimate.total).toBe(5760);
+  expect(ectofuntusEstimate.rows[0]).toMatchObject({ ready: 20, materials: [{ missing: 0 }, { missing: 75 }] });
+});
+
+it("applies gear to eligible training methods and leaves Construction bone rewards at their base rate", function gearOptions() {
+  const supplies = bankedSupplies(
+    new Map([
+      [960, new Map([["Alice", { Bank: 10 }]])],
+      [10976, new Map([["Alice", { Bank: 1 }]])],
+      [444, new Map([["Alice", { Bank: 100 }]])],
+      [1511, new Map([["Alice", { Bank: 10 }]])],
+    ]),
+  );
+  const catalogue = applyTrainingOptions(recipes, { gear: ["Construction", "Smithing", "Firemaking"] });
+
+  expect(calculateSkillExperience(supplies, catalogue.Construction).total).toBe(4797);
+  expect(calculateSkillExperience(supplies, catalogue.Smithing).total).toBe(5620);
+  expect(calculateSkillExperience(supplies, catalogue.Firemaking).total).toBe(410);
+});
+
+it("uses both potion methods by default and reports shortages for a manual choice", function chosenPotion() {
+  const supplies = bankedSupplies(
+    new Map([
+      [99, new Map([["Alice", { Bank: 100 }]])],
+      [231, new Map([["@SHARED", { Bank: 1 }]])],
+      [239, new Map([["Bob", { Bank: 99 }]])],
+    ]),
+  );
+  const methods = recipes.Herblore;
+  const defencePotion = methods.findIndex(([name]) => name === "Defence potion");
+
+  const automatic = calculateSkillExperience(supplies, methods);
+  const defence = calculateSkillExperience(supplies, methods, { choices: new Map([[99, defencePotion]]) });
+
+  expect(automatic.total).toBe(7512.5);
+  expect(automatic.rows).toEqual(
+    expect.arrayContaining([expect.objectContaining({ ready: 1 }), expect.objectContaining({ ready: 99 })]),
+  );
+  expect(automatic.rows.reduce((quantity, row) => quantity + row.quantity, 0)).toBe(100);
+  expect(defence.total).toBe(7425);
+  expect(defence.rows[0]).toMatchObject({ ready: 99, materials: [{ missing: 0 }, { itemId: 239, missing: 1 }] });
+});
+
+it("uses a named member’s bank and withholds XP for a method above their level", function memberTraining() {
+  const supplies = bankedSupplies(
+    new Map([
+      [99, new Map([["Alice", { Bank: 100 }]])],
+      [
+        231,
+        new Map([
+          ["Alice", { "Reagent pouch": 20 }],
+          ["Bob", { Bank: 40 }],
+        ]),
+      ],
+    ]),
+    "Alice",
+  );
+  const methods = recipes.Herblore;
+  const prayerPotion = methods.findIndex(([name]) => name === "Prayer potion");
+  const choices = new Map([[99, prayerPotion]]);
+
+  const locked = calculateSkillExperience(supplies, methods, { choices, level: 37 });
+  const available = calculateSkillExperience(supplies, methods, { choices, level: 38 });
+
+  expect(locked.total).toBe(0);
+  expect(locked.rows[0]).toMatchObject({ ready: 0, locked: true });
+  expect(available.total).toBe(1750);
+  expect(available.rows[0]).toMatchObject({ ready: 20, locked: false });
+});
+
+it("pools potion doses from inventory and potion storage without counting vials as doses", function staminaDoses() {
+  const supplies = bankedSupplies(
+    new Map([
+      [3016, new Map([["Alice", { "Potion Storage": 1 }]])],
+      [3018, new Map([["Alice", { Inventory: 1 }]])],
+      [12640, new Map([["Alice", { Bank: 10 }]])],
+    ]),
+    undefined,
+    aliases,
+  );
+
+  const result = calculateSkillExperience(supplies, recipes.Herblore);
+
+  expect(result.rows.find(({ method }) => method.name === "Stamina potion").ready).toBe(7);
+  expect(result.total).toBe(178.5);
+});
+
+it("shares unused slots between bones in the same offering cast without sharing them with Demonic Offering", function offeringCasts() {
+  const stock = new Map([
+    [536, new Map([["Alice", { Bank: 1 }]])],
+    [6812, new Map([["Alice", { Bank: 1 }]])],
+    [25766, new Map([["Alice", { Bank: 1 }]])],
+    [565, new Map([["Alice", { "Rune Pouch": 1 }]])],
+    [566, new Map([["Alice", { Bank: 1 }]])],
+    [21880, new Map([["Alice", { Bank: 1 }]])],
+  ]);
+  const { Prayer } = applyTrainingOptions(recipes, { altar: "sinister", demonicOffering: true });
+  const supplies = bankedSupplies(stock);
+
+  expect(calculateSkillExperience(supplies, Prayer, { levels: { Magic: 92 } }).total).toBe(432);
+  expect(calculateSkillExperience(supplies, Prayer, { levels: { Magic: 91 } }).total).toBe(30);
+});
+
+it("limits the Zealot average to the number of offerings supported by banked wine", function zealotWineCapacity() {
+  const supplies = bankedSupplies(
+    new Map([
+      [29381, new Map([["Alice", { Bank: 400 }]])],
+      [29382, new Map([["Alice", { Bank: 1 }]])],
+    ]),
+  );
+  const { Prayer } = applyTrainingOptions(recipes, { zealotPieces: 4 });
+
+  expect(calculateSkillExperience(supplies, Prayer).total).toBe(2400);
+});
+
+it("requires unboosted Herblore for Mixology and awards potion XP for a complete batch of paste", function mixology() {
+  const oneHerb = new Map([[249, { quantity: 1 }]]);
+  const threeHerbs = new Map([[249, { quantity: 3 }]]);
+
+  expect(calculateSkillExperience(threeHerbs, recipes.Herblore, { level: 59, boost: 5 }).total).toBe(0);
+  expect(calculateSkillExperience(oneHerb, recipes.Herblore, { level: 60 }).total).toBe(6);
+  expect(calculateSkillExperience(threeHerbs, recipes.Herblore, { level: 60 }).total).toBe(208);
+});
+
+it("counts the lamp bonus only at fifty repairs and requires the Firemaking level", function lampRepairs() {
+  const oneOrb = new Map([[10973, { quantity: 1 }]]);
+  const fiftyOrbs = new Map([[10973, { quantity: 50 }]]);
+
+  expect(calculateSkillExperience(fiftyOrbs, recipes.Crafting, { level: 52, levels: { Firemaking: 51 } }).total).toBe(
+    0,
+  );
+  expect(calculateSkillExperience(oneOrb, recipes.Crafting, { level: 52, levels: { Firemaking: 52 } }).total).toBe(500);
+  expect(calculateSkillExperience(fiftyOrbs, recipes.Crafting, { level: 52, levels: { Firemaking: 52 } }).total).toBe(
+    27500,
+  );
+});
+
+it("uses banked cores and reserves enough sunstone for each golem", function golemSupplies() {
+  const furs = new Map([[29174, { quantity: 3 }]]);
+  const supplies = new Map([...furs, [34020, { quantity: 9 }], [34022, { quantity: 1 }]]);
+
+  expect(calculateSkillExperience(furs, recipes.Crafting).total).toBe(0);
+  expect(calculateSkillExperience(supplies, recipes.Crafting).total).toBe(5530);
+});

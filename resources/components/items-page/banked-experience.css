@@ -1,0 +1,619 @@
+.banked-experience {
+  --banked-paper: color-mix(in srgb, var(--surface-sunken) 45%, var(--surface));
+  --banked-accent: var(--orange);
+  --banked-control-size: 36px;
+
+  min-width: 0;
+  min-height: 0;
+  margin: -5px -5px 0;
+  padding: 5px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.banked-experience-content {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  max-width: 73rem;
+  container: banked-workspace / inline-size;
+}
+
+.banked-workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.banked-workspace-heading h2 {
+  color: var(--text);
+  font: 30px / 1 var(--font-game);
+}
+
+.banked-workspace-control {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-weight: bold;
+}
+
+.banked-supply-select {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.banked-experience select {
+  min-block-size: var(--banked-control-size);
+  text-overflow: ellipsis;
+}
+
+.banked-workspace {
+  display: grid;
+  grid-template-columns: minmax(9.75rem, 0.9fr) minmax(0, 3.25fr);
+  align-items: start;
+  gap: clamp(12px, 2cqi, 22px);
+}
+
+.banked-skill-select {
+  display: none;
+}
+
+.banked-skill-picker {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--banked-paper);
+}
+
+.banked-skill-picker h3,
+#banked-materials-heading {
+  font: bold 1em / 1.4 var(--font-body);
+}
+
+.banked-skill-picker h3 {
+  padding: 7px 9px 6px;
+  color: var(--muted);
+}
+
+.banked-skill-choice {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-block-size: 42px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  text-align: start;
+  line-height: 1.25;
+}
+
+.banked-skill-choice:hover {
+  background: var(--surface);
+}
+
+.banked-skill-choice[aria-pressed="true"] {
+  border-color: var(--banked-accent);
+  background: var(--selected);
+  font-weight: bold;
+}
+
+.banked-skill-choice img {
+  grid-row: span 2;
+}
+
+.banked-skill-choice small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.banked-skill-choice img,
+.banked-skill-emblem img,
+.banked-experience-item img,
+.banked-training-ingredient img {
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.banked-training {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  container: banked-training / inline-size;
+}
+
+.banked-training-summary {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--banked-paper);
+}
+
+.banked-training-score {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 15px;
+  padding: clamp(12px, 3cqi, 25px);
+}
+
+.banked-training-score:has(.banked-training-level) {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content);
+}
+
+.banked-skill-emblem {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(48px, 11cqi, 68px);
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 3px var(--banked-paper);
+}
+
+.banked-training-score h3 {
+  color: var(--text);
+  font: 24px / 1.1 var(--font-game);
+  overflow-wrap: break-word;
+}
+
+.banked-experience-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+  margin-block: 1px 3px;
+}
+
+.banked-experience-total strong {
+  color: var(--text);
+  font: clamp(2.125rem, 10cqi, 3.625rem) / 0.96 var(--font-game);
+  overflow-wrap: anywhere;
+}
+
+.banked-experience-total span {
+  color: var(--banked-accent);
+  font-weight: bold;
+}
+
+.banked-experience-caption,
+.banked-experience-status {
+  color: var(--muted);
+  font-size: 0.94em;
+  line-height: 1.45;
+}
+
+.banked-experience-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--light-border);
+  border-radius: 5px;
+  background: var(--banked-paper);
+}
+
+.banked-training-level {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--light-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.banked-training-level-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--text);
+  font-size: 1.08em;
+}
+
+.banked-projected-level {
+  color: var(--green);
+}
+
+.banked-training-options {
+  display: grid;
+  justify-items: start;
+  padding: 7px clamp(12px, 3cqi, 25px);
+  border-block-start: 1px solid var(--light-border);
+}
+
+.banked-prayer-selectors,
+.banked-training-gear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.banked-prayer-selectors {
+  align-items: end;
+  gap: 6px 10px;
+  inline-size: 100%;
+  padding-block-start: 4px;
+}
+
+.banked-prayer-selectors .banked-workspace-control {
+  flex: 1 1 9rem;
+}
+
+.banked-prayer-selectors .banked-experience-caption,
+.banked-outfit-pieces {
+  flex-basis: 100%;
+}
+
+.banked-training-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--banked-control-size);
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.banked-calculation-options {
+  min-inline-size: 0;
+  padding-inline: clamp(12px, 3cqi, 25px);
+  border-block-start: 1px solid var(--light-border);
+}
+
+.banked-calculation-fields,
+.banked-outfit-pieces > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 4px 14px;
+}
+
+.banked-calculation-fields {
+  padding-block: 4px 12px;
+}
+
+.banked-number-field {
+  display: grid;
+  gap: 4px;
+  font-weight: bold;
+}
+
+.banked-number-field input {
+  inline-size: 7rem;
+  max-inline-size: 100%;
+  min-block-size: var(--banked-control-size);
+  padding-block: 4px;
+  font: inherit;
+}
+
+.banked-number-field input:user-invalid {
+  border-color: var(--invalid);
+}
+
+#banked-materials-heading {
+  margin-block-end: 7px;
+  color: var(--text);
+  font-size: 1.12em;
+}
+
+.banked-training-ledger {
+  --banked-ledger-columns: 28px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(5.75rem, 0.72fr);
+  --banked-ledger-gap: 10px;
+  --banked-ledger-padding: 12px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--banked-paper);
+}
+
+.banked-training-columns,
+.banked-training-row-main {
+  display: grid;
+  grid-template-columns: var(--banked-ledger-columns);
+  align-items: center;
+  gap: var(--banked-ledger-gap);
+}
+
+.banked-training-columns {
+  padding: 7px var(--banked-ledger-padding);
+  border-radius: 5px 5px 0 0;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: bold;
+}
+
+.banked-training-columns > :first-child {
+  grid-column: span 2;
+}
+
+.banked-training-columns > :last-child,
+.banked-training-result {
+  text-align: end;
+}
+
+.banked-training-materials,
+.banked-training-ingredients ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.banked-training-row {
+  min-inline-size: 0;
+  padding: 10px var(--banked-ledger-padding) 3px;
+  border-block-start: 1px solid var(--light-border);
+}
+
+.banked-training-excluded {
+  background: var(--surface-sunken);
+}
+
+.banked-experience-item {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+.banked-training-material,
+.banked-training-result {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.banked-training-material strong,
+.banked-experience-value {
+  color: var(--text);
+  font-size: 1.12em;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.banked-experience-value small {
+  color: var(--muted);
+  font-size: 0.83em;
+  font-weight: normal;
+}
+
+.banked-training-method {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.banked-training-method .select-container,
+.banked-training-method select {
+  inline-size: 100%;
+}
+
+.banked-training-shortfall {
+  margin-block-start: 5px;
+  color: var(--banked-accent);
+  font-size: 0.9em;
+  font-weight: bold;
+}
+
+.banked-training-shortfall,
+.banked-training-ingredients {
+  margin-inline-start: calc(28px + var(--banked-ledger-gap));
+}
+
+.banked-experience details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: fit-content;
+  min-block-size: var(--banked-control-size);
+  padding-inline: 2px 4px;
+  color: var(--link-hover);
+  list-style: none;
+  cursor: pointer;
+}
+
+.banked-experience details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.banked-experience details > summary::before {
+  content: "";
+  flex-shrink: 0;
+  inline-size: 5px;
+  block-size: 5px;
+  border-block-start: 1px solid;
+  border-inline-end: 1px solid;
+  transform: rotate(45deg);
+}
+
+.banked-experience details[open] > summary::before {
+  transform: rotate(135deg);
+}
+
+.banked-experience details > summary:hover {
+  text-decoration: underline;
+}
+
+.banked-training-ingredients {
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: 0.94em;
+}
+
+.banked-training-ingredients > ul {
+  border: 1px solid var(--light-border);
+  border-radius: 4px;
+  background: var(--surface-sunken);
+}
+
+.banked-training-locations li {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 10px;
+  overflow-wrap: anywhere;
+}
+
+.banked-training-ingredients > ul > li {
+  padding: 7px 9px;
+}
+
+.banked-training-ingredients > ul > li + li {
+  border-block-start: 1px solid var(--light-border);
+}
+
+.banked-training-ingredient {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 7px;
+}
+
+.banked-training-ingredient strong {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.banked-training-ingredient span,
+.banked-training-locations li > span:last-child {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.banked-ingredient-missing {
+  color: var(--banked-accent);
+  font-weight: bold;
+}
+
+.banked-training-ingredients li p,
+.banked-training-ingredients .banked-training-locations {
+  margin: 3px 0 0 25px;
+}
+
+.banked-training-locations small {
+  display: block;
+  font-size: 0.9em;
+}
+
+.banked-ingredients-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 14px;
+  margin-block: 7px 5px;
+}
+
+.banked-ingredients-footer .men-button {
+  min-block-size: var(--banked-control-size);
+  margin-inline-start: auto;
+}
+
+.banked-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root.classic-mode .banked-training-summary {
+  background: var(--rsbackground);
+}
+
+@container banked-workspace (inline-size < 40rem) {
+  .banked-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .banked-skill-picker {
+    display: none;
+  }
+
+  .banked-supply-select,
+  .banked-skill-select {
+    display: grid;
+    grid-template-columns: 4.25em minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    inline-size: 100%;
+  }
+}
+
+@container banked-training (inline-size < 30rem) {
+  .banked-training-score:has(.banked-training-level) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .banked-training-level {
+    grid-column: 2;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
+@container banked-training (inline-size < 27rem) {
+  .banked-training-ledger {
+    --banked-ledger-gap: 8px;
+    --banked-ledger-padding: 10px;
+  }
+
+  .banked-training-columns {
+    display: none;
+  }
+
+  .banked-training-row:first-child {
+    border-block-start: 0;
+  }
+
+  .banked-training-row-main {
+    grid-template-columns: 28px minmax(0, 1fr) minmax(4.5rem, auto);
+  }
+
+  .banked-training-method {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .banked-training-result {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .banked-training-ingredients {
+    margin-inline-start: 0;
+  }
+
+  .banked-training-ingredients > summary {
+    margin-inline-start: calc(28px + var(--banked-ledger-gap));
+  }
+
+  .banked-training-ingredient span {
+    grid-column: 2;
+    text-align: start;
+  }
+}
+
+@media (pointer: coarse) {
+  .banked-experience {
+    --banked-control-size: 44px;
+  }
+
+  .banked-experience select,
+  .banked-number-field input {
+    font-size: max(1rem, 1em);
+  }
+}

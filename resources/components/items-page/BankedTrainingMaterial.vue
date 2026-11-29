@@ -1,0 +1,117 @@
+<script setup>
+  import { computed, ref } from "vue";
+  import CachedImage from "../cached-image/CachedImage.vue";
+
+  const props = defineProps({
+    row: { type: Object, required: true },
+    supplies: { type: Map, required: true },
+    skill: { type: String, required: true },
+    itemName: { type: Function, required: true },
+    storedItemName: { type: Function, required: true },
+    itemIcon: { type: Function, required: true },
+    format: { type: Intl.NumberFormat, required: true },
+  });
+  const emit = defineEmits(["choose-method", "toggle-excluded"]);
+  const materialsOpen = ref(false);
+  const materialName = computed(() => props.itemName(props.row.itemId));
+  const shortfalls = computed(() => props.row.materials.filter(({ missing }) => missing > 0));
+
+  function chooseMethod(event) {
+    const value = event.target.value;
+    emit("choose-method", props.row.itemId, value === "" ? undefined : Number(value));
+  }
+</script>
+
+<template>
+  <li class="banked-training-row" :class="{ 'banked-training-excluded': row.excluded }">
+    <div class="banked-training-row-main">
+      <span class="banked-experience-item">
+        <CachedImage :src="itemIcon(row.itemId)" alt="" width="28" height="28" />
+      </span>
+      <div class="banked-training-material">
+        <strong>{{ materialName }}</strong>
+        <span v-if="row.quantity">{{ format.format(row.quantity) }} banked</span>
+        <span v-if="row.fromPlan">{{ format.format(row.fromPlan) }} from this plan</span>
+      </div>
+      <div class="banked-training-method">
+        <span v-if="row.options.length > 1" class="select-container">
+          <select
+            :aria-label="`Training method for ${materialName}`"
+            :value="row.selection ?? ''"
+            @change="chooseMethod"
+          >
+            <option value="">
+              Automatic ({{ row.selection === undefined ? row.method.name : "use available materials" }})
+            </option>
+            <option v-for="method in row.options" :key="method.index" :value="method.index">
+              {{ method.name }}{{ method.lock ? ` (${method.lock[0] || skill} level ${method.lock[1]})` : "" }}
+            </option>
+          </select>
+        </span>
+        <strong v-else>{{ row.method.name }}</strong>
+      </div>
+      <div class="banked-training-result">
+        <span v-if="row.method.experience" class="banked-experience-value">
+          {{ format.format(row.experience) }} <small>{{ row.method.modifier?.estimated ? "avg. XP" : "XP" }}</small>
+        </span>
+        <span v-else>Preparation</span>
+        <span>{{ format.format(row.ready) }} ready</span>
+      </div>
+    </div>
+
+    <p v-if="row.excluded" class="banked-training-shortfall">Excluded from this skill</p>
+    <p v-else-if="row.locked || row.usedElsewhere || shortfalls.length" class="banked-training-shortfall">
+      <span v-if="row.locked">Requires {{ row.method.lock[0] || skill }} level {{ row.method.lock[1] }}</span>
+      <span v-else-if="row.usedElsewhere">Used by other methods in this plan</span>
+      <span v-else>
+        {{ format.format(shortfalls[0].missing) }} × {{ itemName(shortfalls[0].itemId) }} missing
+        <template v-if="shortfalls.length > 1">, plus {{ shortfalls.length - 1 }} more</template>
+      </span>
+    </p>
+
+    <details class="banked-training-ingredients" @toggle="materialsOpen = $event.target.open">
+      <summary :aria-label="`Materials and locations for ${materialName}`">Materials and locations</summary>
+      <ul v-if="materialsOpen" role="list">
+        <li v-for="ingredient in row.materials" :key="ingredient.itemId">
+          <div class="banked-training-ingredient">
+            <CachedImage :src="itemIcon(ingredient.itemId)" alt="" width="18" height="18" />
+            <strong>{{ itemName(ingredient.itemId) }}</strong>
+            <span :class="{ 'banked-ingredient-missing': ingredient.missing }">
+              {{ format.format(ingredient.required - ingredient.missing) }} /
+              {{ format.format(ingredient.required) }} available
+            </span>
+          </div>
+          <ul v-if="supplies.has(ingredient.itemId)" class="banked-training-locations" role="list">
+            <li
+              v-for="{ owner, container, quantity, itemId } in supplies.get(ingredient.itemId).locations"
+              :key="owner + ':' + container + ':' + itemId"
+            >
+              <span>
+                {{ owner === "@SHARED" ? "Shared storage" : owner }}
+                <small v-if="owner !== '@SHARED'">{{ container }}</small>
+              </span>
+              <span>
+                {{ format.format(quantity)
+                }}<template v-if="storedItemName(itemId) !== itemName(ingredient.itemId)">
+                  × {{ storedItemName(itemId) }}</template
+                >
+              </span>
+            </li>
+          </ul>
+          <p v-else>No banked stock</p>
+        </li>
+      </ul>
+      <div v-if="materialsOpen" class="banked-ingredients-footer">
+        <p v-if="row.method.modifier?.note">{{ row.method.modifier.note }}</p>
+        <button
+          type="button"
+          class="men-button"
+          :aria-label="`${row.excluded ? 'Include' : 'Exclude'} ${materialName}`"
+          @click="$emit('toggle-excluded', row.itemId)"
+        >
+          {{ row.excluded ? "Include item" : "Exclude item" }}
+        </button>
+      </div>
+    </details>
+  </li>
+</template>

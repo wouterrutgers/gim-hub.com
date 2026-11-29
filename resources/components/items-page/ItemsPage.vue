@@ -13,6 +13,7 @@
   import Modal from "../modal/Modal.vue";
   import { useModal } from "../modal/use-modal";
   import SearchElement from "../search-element/SearchElement.vue";
+  import BankedExperience from "./BankedExperience.vue";
   import { copyGearscapeItems } from "./gearscape-export";
   import ItemBank from "./ItemBank.vue";
   import ItemPanel from "./ItemPanel.vue";
@@ -57,6 +58,12 @@
   const filtersExpanded = ref(false);
   const wantedView = computed(function getWantedView() {
     return route.query.view === "wanted";
+  });
+  const bankedExperienceView = computed(function getBankedExperienceView() {
+    return route.query.view === "banked-xp";
+  });
+  const bankView = computed(function getBankView() {
+    return !wantedView.value && !bankedExperienceView.value;
   });
   const selectedItemDetails = ref();
   const [selectedItemIdentifier, setSelectedItemIdentifier] = useRememberedState({
@@ -362,12 +369,8 @@
     settingsStore.setPinnedItemIds([...newPinnedItems]);
   }
 
-  function openWanted() {
-    if (wantedView.value) {
-      return;
-    }
-
-    void router.push({ query: { ...route.query, view: "wanted" } });
+  function openItemsView(view) {
+    void router.push({ query: { ...route.query, view } });
   }
 
   function openBank() {
@@ -445,13 +448,7 @@
 
   <header class="items-page-header">
     <div class="items-view-toggle" role="group" aria-label="Items view">
-      <button
-        type="button"
-        class="men-button"
-        :class="{ active: !wantedView }"
-        :aria-pressed="!wantedView"
-        @click="openBank"
-      >
+      <button type="button" class="men-button" :class="{ active: bankView }" :aria-pressed="bankView" @click="openBank">
         Group bank
       </button>
       <button
@@ -459,13 +456,22 @@
         class="men-button"
         :class="{ active: wantedView }"
         :aria-pressed="wantedView"
-        @click="openWanted"
+        @click="openItemsView('wanted')"
       >
         Wanted
       </button>
+      <button
+        type="button"
+        class="men-button"
+        :class="{ active: bankedExperienceView }"
+        :aria-pressed="bankedExperienceView"
+        @click="openItemsView('banked-xp')"
+      >
+        Banked XP
+      </button>
     </div>
     <div
-      v-if="!wantedView && groupStore.loaded && groupStore.items.size"
+      v-if="bankView && groupStore.loaded && groupStore.items.size"
       class="items-summary"
       role="group"
       aria-label="Item totals for current filters"
@@ -481,9 +487,10 @@
     </div>
   </header>
   <WantedList v-show="wantedView" :active="wantedView" />
+  <BankedExperience v-if="bankedExperienceView" />
 
-  <LoadingScreen v-if="!wantedView && !groupStore.loaded" />
-  <div v-else-if="!wantedView && groupStore.items.size <= 0" id="items-page-no-items" class="rsborder rsbackground">
+  <LoadingScreen v-if="bankView && !groupStore.loaded" />
+  <div v-else-if="bankView && groupStore.items.size <= 0" id="items-page-no-items" class="rsborder rsbackground">
     <h3>Your group has no recorded items!</h3>
     <p>
       Either no members have logged in with the plugin, or there is an issue. Please double check that the names in the
@@ -492,7 +499,7 @@
     </p>
   </div>
 
-  <template v-else-if="!wantedView">
+  <template v-else-if="bankView">
     <div class="items-toolbar">
       <div id="items-page-head">
         <div class="items-search-controls">

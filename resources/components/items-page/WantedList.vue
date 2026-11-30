@@ -15,10 +15,12 @@
   } from "../../game/wanted-items";
   import CachedImage from "../cached-image/CachedImage.vue";
   import WantedMaterials from "./WantedMaterials.vue";
+  import WantedOrderControls from "./WantedOrderControls.vue";
   import "./wanted-list.css";
 
   const REFRESH_INTERVAL = 15_000;
   const SEARCH_LIMIT = 12;
+  const NEW_CATEGORY = Symbol("New group");
   const props = defineProps({ active: Boolean });
   const apiStore = useApiStore();
   const gameDataStore = useGameDataStore();
@@ -30,16 +32,26 @@
   const fallbackCatalogue = ref();
   const editing = ref(false);
   const saving = ref(false);
-  const confirmingRemoval = ref(false);
   const saveError = ref("");
   const search = ref("");
   const selectedItemId = ref();
   const quantity = ref(1);
+  const categoryChoice = ref(null);
+  const newCategoryName = ref("");
+  const beforeItemId = ref(null);
+  const renamingCategory = ref(null);
+  const renamedCategoryName = ref("");
+  const renameError = ref("");
+  const reordering = ref(false);
+  const reorderError = ref("");
+  const listStatus = ref("");
   const list = ref();
   const heading = ref();
   const addButton = ref();
+  const reorderButton = ref();
   const searchInput = ref();
   const quantityInput = ref();
+  const removalDialog = ref();
   const recipeCatalogue = shallowRef();
   const loadingRecipes = ref(false);
   const recipeLoadError = ref(false);
@@ -47,19 +59,20 @@
   let editorSource;
   let writeVersion = 0;
 
+  const editorOpen = computed(() => editing.value || renamingCategory.value !== null);
   const catalogue = computed(function itemCatalogue() {
     return gameDataStore.gameData.items ?? fallbackCatalogue.value;
   });
   const countsAvailable = computed(function hasCurrentCounts() {
     return groupStore.loaded && !groupStore.syncError;
   });
-  const targetsByItem = computed(function indexTargets() {
-    return new Map(goals.value.map(({ item_id, target_quantity }) => [item_id, target_quantity]));
+  const goalsByItem = computed(function indexGoals() {
+    return new Map(goals.value.map((goal) => [goal.item_id, goal]));
   });
   const savedIdsByCanonicalId = computed(function indexEquivalentTargets() {
     const saved = new Map();
 
-    for (const itemId of targetsByItem.value.keys()) {
+    for (const itemId of goalsByItem.value.keys()) {
       const canonicalId = wantedItemId(itemId);
       const previous = saved.get(canonicalId);
 
@@ -72,7 +85,7 @@
   });
 
   function targetItemId(itemId) {
-    if (targetsByItem.value.has(itemId)) {
+    if (goalsByItem.value.has(itemId)) {
       return itemId;
     }
 
@@ -89,25 +102,73 @@
     return composeItemIconHref({ itemID: itemId, quantity: 1 }, catalogue.value?.get(itemId));
   }
 
-  const sections = computed(function groupGoals() {
-    const rows = goals.value
-      .map(function showProgress(goal) {
-        return {
-          ...goal,
-          name: itemName(goal.item_id),
-          ...(countsAvailable.value ? wantedItemProgress(groupStore.items, goal) : {}),
-        };
-      })
-      .sort(function sortByName(left, right) {
-        return left.name.localeCompare(right.name);
-      });
+  const goalsByCategory = computed(function groupGoals() {
+    const categories = new Map();
 
-    return countsAvailable.value
+    for (const goal of goals.value) {
+      if (!categories.has(goal.category)) {
+        categories.set(goal.category, []);
+      }
+
+      categories.get(goal.category).push({
+        ...goal,
+        name: itemName(goal.item_id),
+        ...(countsAvailable.value ? wantedItemProgress(groupStore.items, goal) : {}),
+      });
+    }
+
+    for (const [category, rows] of categories) {
+      rows.sort(
+        category
+          ? (left, right) => left.priority - right.priority
+          : (left, right) => left.name.localeCompare(right.name),
+      );
+    }
+
+    return categories;
+  });
+  const categoryPositions = computed(function indexCategoryPositions() {
+    return new Map(
+      [...goalsByCategory.value]
+        .filter(([category]) => category)
+        .map(([category, [goal]]) => [category, goal.category_position]),
+    );
+  });
+  const categories = computed(function orderedCategories() {
+    return [...categoryPositions.value.keys()].sort(function compareCategories(left, right) {
+      return (
+        (categoryPositions.value.get(left) ?? Number.MAX_SAFE_INTEGER) -
+          (categoryPositions.value.get(right) ?? Number.MAX_SAFE_INTEGER) || left.localeCompare(right)
+      );
+    });
+  });
+  const canReorder = computed(
+    () =>
+      categories.value.length > 1 ||
+      categories.value.some((category) => goalsByCategory.value.get(category).length > 1),
+  );
+  const sections = computed(function goalSections() {
+    const namedSections = categories.value.map(function categorySection(category, index) {
+      const rows = goalsByCategory.value.get(category);
+
+      return {
+        key: `category:${category}`,
+        title: category,
+        ranked: true,
+        index,
+        rows,
+        completed: rows.filter((row) => row.needed === 0).length,
+      };
+    });
+    const ungrouped = goalsByCategory.value.get(undefined) ?? [];
+    const otherSections = countsAvailable.value
       ? [
-          { title: "Still needed", rows: rows.filter((row) => row.needed > 0) },
-          { title: "Completed", rows: rows.filter((row) => row.needed === 0) },
-        ].filter((section) => section.rows.length > 0)
-      : [{ title: "Group targets", rows }];
+          { key: "needed", title: "Still needed", rows: ungrouped.filter((row) => row.needed > 0) },
+          { key: "complete", title: "Completed", rows: ungrouped.filter((row) => row.needed === 0) },
+        ]
+      : [{ key: "targets", title: "Group targets", rows: ungrouped }];
+
+    return [...namedSections, ...otherSections.filter(({ rows }) => rows.length)];
   });
   const hasMissingGoals = computed(() => sections.value.some(({ rows }) => rows.some((goal) => goal.needed > 0)));
 
@@ -210,7 +271,39 @@
       ? `Showing ${SEARCH_LIMIT} of ${count} matches. Refine your search for more.`
       : `${count} ${count === 1 ? "match" : "matches"}`;
   });
-  const editedTarget = computed(() => targetsByItem.value.get(selectedItemId.value));
+  const editedGoal = computed(() => goalsByItem.value.get(selectedItemId.value));
+  const editedTarget = computed(() => editedGoal.value?.target_quantity);
+  const chosenCategory = computed(function resolveCategoryName() {
+    if (categoryChoice.value !== NEW_CATEGORY) {
+      return categoryChoice.value;
+    }
+
+    const name = newCategoryName.value.trim();
+
+    return categories.value.find((category) => category.toLowerCase() === name.toLowerCase()) ?? name;
+  });
+  const priorityOptions = computed(function destinationGoals() {
+    return (goalsByCategory.value.get(chosenCategory.value) ?? []).filter(
+      (goal) => goal.item_id !== selectedItemId.value,
+    );
+  });
+
+  function nextInCategory(goal) {
+    if (!goal?.category) {
+      return null;
+    }
+
+    const rows = goalsByCategory.value.get(goal.category);
+    const index = rows.findIndex(({ item_id }) => item_id === goal.item_id);
+
+    return rows[index + 1]?.item_id ?? null;
+  }
+
+  function resetPlacement() {
+    categoryChoice.value = editedGoal.value?.category ?? null;
+    newCategoryName.value = "";
+    beforeItemId.value = nextInCategory(editedGoal.value);
+  }
   const selectedUnavailable = computed(function isUnavailable() {
     if (!catalogue.value || selectedItemId.value === undefined) {
       return false;
@@ -239,9 +332,159 @@
     return list.value.querySelector(`[data-edit-goal="${itemId}"]`);
   }
 
+  async function openCategoryRename(category) {
+    renamingCategory.value = category;
+    renamedCategoryName.value = category;
+    renameError.value = "";
+    listStatus.value = "";
+    await nextTick();
+
+    const input = list.value.querySelector("#wanted-rename-group");
+    input.focus();
+    input.select();
+  }
+
+  async function closeCategoryRename(category = renamingCategory.value) {
+    renamingCategory.value = null;
+    renameError.value = "";
+    await nextTick();
+
+    if (props.active) {
+      const button = list.value.querySelector(`[data-rename-category="${CSS.escape(category)}"]`);
+      (button ?? heading.value).focus();
+    }
+  }
+
+  async function saveCategoryName() {
+    if (saving.value || !props.active) {
+      return;
+    }
+
+    const category = renamingCategory.value;
+    const name = renamedCategoryName.value.trim();
+
+    if (!name) {
+      renameError.value = "Enter a group name.";
+
+      return;
+    }
+
+    if (category === name) {
+      await closeCategoryRename();
+
+      return;
+    }
+
+    const client = apiStore.client;
+    saving.value = true;
+    writeVersion += 1;
+    renameError.value = "";
+
+    try {
+      const result = await client.renameWantedCategory(category, name);
+
+      if (apiStore.client !== client) {
+        return;
+      }
+
+      goals.value = result.goals;
+
+      if (result.error) {
+        if (!goalsByCategory.value.has(category)) {
+          await closeCategoryRename();
+        }
+
+        renameError.value = result.error;
+
+        return;
+      }
+
+      listStatus.value = `Group renamed to ${name}.`;
+      await closeCategoryRename(name);
+    } catch (error) {
+      if (apiStore.client === client) {
+        console.error("Could not rename wanted group", error);
+        renameError.value = "Could not rename group. Try again.";
+      }
+    } finally {
+      if (apiStore.client === client) {
+        saving.value = false;
+      }
+    }
+  }
+
+  function toggleReordering() {
+    if (!saving.value) {
+      reordering.value = !reordering.value;
+      reorderError.value = "";
+      listStatus.value = "";
+    }
+  }
+
+  async function moveEntry(index, direction, button, section) {
+    const destination = index + direction;
+    const previousOrder = section ? section.rows.map((goal) => goal.item_id) : categories.value;
+
+    if (saving.value || destination < 0 || destination >= previousOrder.length) {
+      return;
+    }
+
+    const expectedOrder = section
+      ? previousOrder
+      : previousOrder.filter((category) => categoryPositions.value.get(category) !== undefined);
+    const order = [...previousOrder];
+    [order[index], order[destination]] = [order[destination], order[index]];
+    const client = apiStore.client;
+    saving.value = true;
+    writeVersion += 1;
+    reorderError.value = "";
+    listStatus.value = "";
+
+    try {
+      const result = await client.reorderWanted(order, expectedOrder, section?.title);
+
+      if (apiStore.client !== client) {
+        return;
+      }
+
+      goals.value = result.goals;
+      reorderError.value = result.error ?? "";
+
+      if (!result.error) {
+        const label = section ? section.rows[index].name : order[destination];
+        const scope = section ? ` in ${section.title}` : "";
+        listStatus.value = `${label} moved to position ${destination + 1} of ${order.length}${scope}.`;
+      }
+    } catch (error) {
+      if (apiStore.client !== client) {
+        return;
+      }
+
+      console.error("Could not reorder wanted list", error);
+      reorderError.value = "Could not save the order. Try again.";
+    } finally {
+      if (apiStore.client === client) {
+        saving.value = false;
+      }
+    }
+
+    await nextTick();
+
+    if (props.active && reordering.value) {
+      if (reorderError.value) {
+        reorderButton.value.focus();
+      } else if (document.activeElement === document.body) {
+        button.focus();
+      } else if (document.activeElement === button) {
+        button.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
+
   async function openEditor(itemId) {
     editorSource = itemId;
     search.value = "";
+    listStatus.value = "";
     editing.value = true;
 
     if (itemId !== undefined) {
@@ -256,8 +499,8 @@
   async function selectItem(itemId) {
     selectedItemId.value = targetItemId(itemId);
     saveError.value = "";
-    confirmingRemoval.value = false;
     quantity.value = editedTarget.value ?? Math.min((editorOwned.value ?? 0) + 1, MAX_WANTED_QUANTITY);
+    resetPlacement();
     await nextTick();
 
     quantityInput.value?.focus();
@@ -266,7 +509,6 @@
   async function changeItem() {
     selectedItemId.value = undefined;
     saveError.value = "";
-    confirmingRemoval.value = false;
     await nextTick();
     searchInput.value?.focus();
   }
@@ -289,9 +531,9 @@
     }
   }
 
-  function replaceGoal(itemId, target) {
+  function replaceGoal(itemId, replacement) {
     const remaining = goals.value.filter((goal) => goal.item_id !== itemId);
-    goals.value = target === null ? remaining : [...remaining, { item_id: itemId, target_quantity: target }];
+    goals.value = replacement && replacement.target_quantity !== null ? [...remaining, replacement] : remaining;
   }
 
   async function submitGoal(remove = false) {
@@ -313,6 +555,16 @@
 
     const client = apiStore.client;
     const expectedQuantity = editedTarget.value ?? null;
+    const expectedCategory = editedGoal.value?.category ?? null;
+    const placementChanged =
+      chosenCategory.value !== expectedCategory || beforeItemId.value !== nextInCategory(editedGoal.value);
+
+    if (!remove && chosenCategory.value === "") {
+      saveError.value = "Enter a name for the new group.";
+
+      return;
+    }
+
     saving.value = true;
     writeVersion += 1;
     saveError.value = "";
@@ -325,13 +577,32 @@
             target_quantity: quantity.value,
             expected_quantity: expectedQuantity,
             ...(expectedQuantity === null ? {} : { exact_item_id: true }),
+            ...(placementChanged
+              ? {
+                  placement: {
+                    category: chosenCategory.value,
+                    before_item_id: beforeItemId.value,
+                    expected_category: expectedCategory,
+                    expected_priority: editedGoal.value?.priority ?? null,
+                  },
+                }
+              : {}),
           });
 
       if (apiStore.client !== client) {
         return;
       }
 
-      replaceGoal(savedGoal?.item_id ?? itemId, savedGoal?.target_quantity ?? null);
+      if (savedGoal?.goals) {
+        goals.value = savedGoal.goals;
+        const category = savedGoal.category;
+        const rank = goalsByCategory.value.get(category).findIndex((goal) => goal.item_id === savedGoal.item_id) + 1;
+        listStatus.value = category
+          ? `${itemName(itemId)} is now priority ${rank} in ${category}.`
+          : `${itemName(itemId)} is now ungrouped.`;
+      } else {
+        replaceGoal(savedGoal?.item_id ?? itemId, savedGoal);
+      }
 
       await closeEditor(remove ? undefined : savedGoal.item_id);
     } catch (error) {
@@ -339,16 +610,22 @@
         return;
       }
 
-      confirmingRemoval.value = false;
-
       if (error instanceof WantedItemConflict) {
-        const currentItemId = error.itemId ?? itemId;
-        replaceGoal(currentItemId, error.currentQuantity);
-        selectedItemId.value = currentItemId;
-        saveError.value =
-          error.currentQuantity === null
+        const current = error.current;
+
+        if (current.goals) {
+          goals.value = current.goals;
+        } else {
+          replaceGoal(current.item_id, current);
+        }
+
+        selectedItemId.value = current.item_id;
+        resetPlacement();
+        saveError.value = current.goals
+          ? "A teammate changed the order. Choose a group and position again."
+          : current.target_quantity === null
             ? "A teammate removed this goal. Review your quantity before adding it again."
-            : `A teammate changed the target to ${error.currentQuantity.toLocaleString()}. Review your change and try again.`;
+            : `A teammate changed the target to ${current.target_quantity.toLocaleString()}. Review your change and try again.`;
         await nextTick();
 
         if (props.active && document.activeElement === document.body) {
@@ -365,15 +642,22 @@
     }
   }
 
-  function requestRemoval() {
+  function requestRemoval(event) {
     if (saving.value) {
       return;
     }
 
-    if (confirmingRemoval.value) {
+    event.currentTarget.focus();
+    removalDialog.value.showModal();
+  }
+
+  function finishRemovalConfirmation(event) {
+    const dialog = event.currentTarget;
+    const confirmed = dialog.returnValue === "remove";
+    dialog.returnValue = "";
+
+    if (confirmed) {
       void submitGoal(true);
-    } else {
-      confirmingRemoval.value = true;
     }
   }
 
@@ -389,6 +673,7 @@
         goals.value = [];
         goalsLoaded.value = false;
         saving.value = false;
+        listStatus.value = "";
       }
 
       if (!active || !client) {
@@ -400,10 +685,14 @@
 
       if (!saving.value) {
         editing.value = false;
+        renamingCategory.value = null;
+        renameError.value = "";
+        reordering.value = false;
+        reorderError.value = "";
       }
 
       async function refreshGoals() {
-        if (refreshing || saving.value || editing.value || document.hidden) {
+        if (refreshing || saving.value || editorOpen.value || document.hidden) {
           return;
         }
 
@@ -413,7 +702,7 @@
         try {
           const fetchedGoals = await client.fetchWantedItems();
 
-          if (cancelled || apiStore.client !== client || version !== writeVersion || editing.value) {
+          if (cancelled || apiStore.client !== client || version !== writeVersion || editorOpen.value) {
             return;
           }
 
@@ -477,9 +766,10 @@
 
     await nextTick();
 
-    if (props.active && !focused.isConnected && document.activeElement === document.body) {
+    if (props.active && document.activeElement === document.body) {
       const summary = summaries.find((element) => element?.isConnected);
-      (summary ?? editButton(goal.dataset.itemId) ?? addButton.value ?? heading.value).focus();
+      const target = focused.isConnected ? focused : (summary ?? editButton(goal.dataset.itemId));
+      (target ?? addButton.value ?? heading.value).focus();
     }
   });
 </script>
@@ -488,23 +778,39 @@
   <section ref="list" class="wanted-list" aria-labelledby="wanted-heading">
     <header class="wanted-heading">
       <h2 id="wanted-heading" ref="heading" tabindex="-1">Wanted list</h2>
-      <button
-        v-if="goalsLoaded && catalogue && !editing"
-        ref="addButton"
-        type="button"
-        class="men-button button-primary"
-        @click="openEditor()"
-      >
-        Add item
-      </button>
+      <div v-if="goalsLoaded && !editorOpen" class="wanted-list-actions">
+        <button
+          v-if="canReorder || reordering"
+          ref="reorderButton"
+          type="button"
+          class="men-button"
+          :class="{ 'button-primary': reordering }"
+          :aria-disabled="saving"
+          @click="toggleReordering"
+        >
+          {{ reordering ? "Done" : "Reorder" }}
+        </button>
+        <button
+          v-if="catalogue"
+          ref="addButton"
+          type="button"
+          class="men-button button-primary"
+          :disabled="reordering"
+          @click="openEditor()"
+        >
+          Add item
+        </button>
+      </div>
     </header>
 
     <div v-if="loadError" class="wanted-heading">
       <p role="alert">
         {{ goalsLoaded ? "Could not refresh goals. Showing the last saved list." : "Could not load wanted items." }}
       </p>
-      <button type="button" class="men-button" :disabled="editing" @click="retryGoals">Retry</button>
+      <button type="button" class="men-button" :disabled="editorOpen || reordering" @click="retryGoals">Retry</button>
     </div>
+    <p v-if="renameError && renamingCategory === null" class="validation-error" role="alert">{{ renameError }}</p>
+    <p v-if="reorderError" class="validation-error" role="alert">{{ reorderError }}</p>
     <p v-if="!goalsLoaded && !loadError" role="status">Loading wanted items…</p>
     <template v-if="goalsLoaded">
       <form
@@ -538,7 +844,7 @@
                   >
                     #{{ itemId }}
                   </small>
-                  <small v-if="targetsByItem.has(itemId)" class="wanted-search-note">Already wanted</small>
+                  <small v-if="goalsByItem.has(itemId)" class="wanted-search-note">Already wanted</small>
                 </span>
               </button>
             </li>
@@ -553,47 +859,81 @@
                 {{ wantedSeasonalLabel(selectedItemId) }}
               </small>
             </h3>
+            <button
+              v-if="editedTarget !== undefined"
+              type="button"
+              class="men-button men-button-small wanted-remove"
+              aria-haspopup="dialog"
+              :aria-disabled="saving"
+              @click="requestRemoval"
+            >
+              Remove goal
+            </button>
           </div>
-          <div class="wanted-editor-quantity">
-            <label for="wanted-quantity">Total quantity wanted</label>
-            <input
-              id="wanted-quantity"
-              ref="quantityInput"
-              v-model.number="quantity"
-              class="search-element-input wanted-quantity"
-              type="number"
-              inputmode="numeric"
-              min="1"
-              :max="MAX_WANTED_QUANTITY"
-              aria-describedby="wanted-editor-item wanted-quantity-preview"
-              :readonly="saving || selectedUnavailable"
-              required
-            />
-            <p id="wanted-quantity-preview" class="wanted-note">
-              <template v-if="editorOwned !== undefined">
-                {{ editorOwned.toLocaleString() }} already owned<span v-if="editorShortfall !== undefined"
-                  >, {{ editorShortfall.toLocaleString() }} still needed</span
-                >.
+          <div class="wanted-editor-fields">
+            <div class="wanted-editor-quantity">
+              <label for="wanted-quantity">Total quantity wanted</label>
+              <input
+                id="wanted-quantity"
+                ref="quantityInput"
+                v-model.number="quantity"
+                class="search-element-input wanted-quantity"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                :max="MAX_WANTED_QUANTITY"
+                aria-describedby="wanted-editor-item wanted-quantity-preview"
+                :readonly="saving || selectedUnavailable"
+                required
+              />
+              <p id="wanted-quantity-preview" class="wanted-note">
+                <template v-if="editorOwned !== undefined">
+                  {{ editorOwned.toLocaleString() }} already owned<span v-if="editorShortfall !== undefined"
+                    >, {{ editorShortfall.toLocaleString() }} still needed</span
+                  >.
+                </template>
+                <template v-else>Group counts are not available yet.</template>
+              </p>
+            </div>
+            <div v-if="!selectedUnavailable" class="wanted-placement">
+              <label for="wanted-category">Group</label>
+              <span class="select-container">
+                <select id="wanted-category" v-model="categoryChoice" :disabled="saving" @change="beforeItemId = null">
+                  <option :value="null">No group</option>
+                  <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+                  <option :value="NEW_CATEGORY">New group…</option>
+                </select>
+              </span>
+              <template v-if="categoryChoice === NEW_CATEGORY">
+                <label for="wanted-category-name">Group name</label>
+                <input
+                  id="wanted-category-name"
+                  v-model="newCategoryName"
+                  class="search-element-input"
+                  maxlength="40"
+                  placeholder="e.g. Raids"
+                  :readonly="saving"
+                  required
+                  @input="beforeItemId = null"
+                />
               </template>
-              <template v-else>Group counts are not available yet.</template>
-            </p>
+              <template v-if="priorityOptions.length">
+                <label for="wanted-priority">Priority</label>
+                <span class="select-container">
+                  <select id="wanted-priority" v-model="beforeItemId" :disabled="saving">
+                    <option v-for="(goal, index) in priorityOptions" :key="goal.item_id" :value="goal.item_id">
+                      {{ index + 1 }}. Before {{ goal.name }}
+                    </option>
+                    <option :value="null">{{ priorityOptions.length + 1 }}. Last</option>
+                  </select>
+                </span>
+              </template>
+            </div>
           </div>
           <p v-if="selectedUnavailable" class="wanted-note">
             This item is unavailable. You can still remove this goal.
           </p>
-          <p v-if="confirmingRemoval">Remove this goal for everyone in the group?</p>
           <div class="wanted-actions">
-            <button
-              v-if="!confirmingRemoval && !selectedUnavailable"
-              type="submit"
-              class="men-button button-primary"
-              :aria-disabled="saving"
-            >
-              {{ editedTarget === undefined ? "Add goal" : "Save changes" }}
-            </button>
-            <button type="button" class="men-button" :aria-disabled="saving" @click="!saving && closeEditor()">
-              Cancel
-            </button>
             <button
               v-if="catalogue && editorSource === undefined"
               type="button"
@@ -603,19 +943,32 @@
             >
               Change item
             </button>
-            <button
-              v-if="editedTarget !== undefined"
-              type="button"
-              class="men-button wanted-remove"
-              :aria-disabled="saving"
-              @click="requestRemoval"
-            >
-              {{ confirmingRemoval ? "Confirm removal" : "Remove goal" }}
+            <button type="button" class="men-button" :aria-disabled="saving" @click="!saving && closeEditor()">
+              Cancel
+            </button>
+            <button v-if="!selectedUnavailable" type="submit" class="men-button button-primary" :aria-disabled="saving">
+              {{ editedTarget === undefined ? "Add goal" : "Save changes" }}
             </button>
           </div>
         </template>
         <p v-if="saveError" class="validation-error" role="alert">{{ saveError }}</p>
       </form>
+
+      <dialog
+        v-if="editing && editedTarget !== undefined"
+        ref="removalDialog"
+        class="wanted-removal-dialog rsborder rsbackground"
+        aria-labelledby="wanted-removal-title"
+        aria-describedby="wanted-removal-description"
+        @close="finishRemovalConfirmation"
+      >
+        <h2 id="wanted-removal-title">Remove {{ itemName(selectedItemId) }}?</h2>
+        <p id="wanted-removal-description">This removes the goal from the Wanted list for everyone in the group.</p>
+        <form method="dialog" class="wanted-actions">
+          <button type="submit" class="men-button" value="cancel" autofocus>Cancel</button>
+          <button type="submit" class="men-button" value="remove">Remove goal</button>
+        </form>
+      </dialog>
 
       <p v-if="!catalogue" class="wanted-note">
         {{ groupStore.syncError ? "Item search is unavailable." : "Loading item catalogue…" }}
@@ -630,10 +983,72 @@
           <p role="status">Could not load recipes. If retrying fails, reload the page.</p>
           <button type="button" class="men-button" @click="retryRecipes">Retry recipes</button>
         </div>
-        <section v-for="section in sections" :key="section.title" class="wanted-section">
-          <h3>{{ section.title }}</h3>
-          <ul class="wanted-goals rsborder rsbackground" role="list">
-            <li v-for="goal in section.rows" :key="goal.item_id" class="wanted-goal" :data-item-id="goal.item_id">
+        <section
+          v-for="section in sections"
+          :key="section.key"
+          class="wanted-section"
+          :class="{ 'wanted-section-ranked': section.ranked }"
+        >
+          <header class="wanted-section-heading">
+            <h3>{{ section.title }}</h3>
+            <div v-if="section.ranked" class="wanted-section-actions">
+              <span v-if="countsAvailable" class="wanted-section-progress">
+                {{ section.completed }} of {{ section.rows.length }} complete
+              </span>
+              <WantedOrderControls
+                v-if="reordering && categories.length > 1"
+                :label="section.title"
+                :index="section.index"
+                :count="categories.length"
+                :busy="saving"
+                @move="(direction, button) => moveEntry(section.index, direction, button)"
+              />
+              <button
+                v-else-if="!reordering && renamingCategory !== section.title"
+                type="button"
+                class="men-button men-button-small"
+                :aria-label="`Rename group ${section.title}`"
+                :data-rename-category="section.title"
+                :disabled="editorOpen"
+                @click="openCategoryRename(section.title)"
+              >
+                Rename
+              </button>
+            </div>
+            <form
+              v-if="section.ranked && renamingCategory === section.title"
+              class="wanted-rename"
+              @submit.prevent="saveCategoryName"
+              @keydown.esc.prevent="!saving && closeCategoryRename()"
+            >
+              <label for="wanted-rename-group" class="visually-hidden">Group name</label>
+              <input
+                id="wanted-rename-group"
+                v-model="renamedCategoryName"
+                class="search-element-input"
+                maxlength="40"
+                :readonly="saving"
+                required
+              />
+              <button type="submit" class="men-button button-primary" :aria-disabled="saving">Save name</button>
+              <button
+                type="button"
+                class="men-button"
+                :aria-disabled="saving"
+                @click="!saving && closeCategoryRename()"
+              >
+                Cancel
+              </button>
+              <p v-if="renameError" class="validation-error" role="alert">{{ renameError }}</p>
+            </form>
+          </header>
+          <component :is="section.ranked ? 'ol' : 'ul'" class="wanted-goals rsborder rsbackground" role="list">
+            <li
+              v-for="(goal, index) in section.rows"
+              :key="goal.item_id"
+              class="wanted-goal"
+              :data-item-id="goal.item_id"
+            >
               <div class="wanted-goal-row">
                 <CachedImage :src="itemIcon(goal.item_id)" alt="" width="32" height="32" />
                 <div class="wanted-goal-item">
@@ -647,12 +1062,25 @@
                   </div>
                 </div>
                 <strong v-if="goal.needed" class="wanted-shortfall">{{ goal.needed.toLocaleString() }} needed</strong>
+                <strong v-else-if="section.ranked && goal.needed === 0" class="wanted-shortfall wanted-complete">
+                  Complete
+                </strong>
+                <WantedOrderControls
+                  v-if="reordering && section.ranked && section.rows.length > 1"
+                  class="wanted-goal-action"
+                  :label="goal.name"
+                  :index="index"
+                  :count="section.rows.length"
+                  :busy="saving"
+                  @move="(direction, button) => moveEntry(index, direction, button, section)"
+                />
                 <button
+                  v-else-if="!reordering"
                   type="button"
-                  class="men-button men-button-small wanted-edit"
+                  class="men-button men-button-small wanted-edit wanted-goal-action"
                   :aria-label="`Edit goal for ${goal.name}`"
                   :data-edit-goal="goal.item_id"
-                  :disabled="editing"
+                  :disabled="editorOpen"
                   @click="openEditor(goal.item_id)"
                 >
                   Edit
@@ -672,9 +1100,10 @@
                 @toggle-material="toggleMaterial(goal.item_id, $event)"
               />
             </li>
-          </ul>
+          </component>
         </section>
       </template>
     </template>
+    <p class="visually-hidden" role="status">{{ listStatus }}</p>
   </section>
 </template>

@@ -2,10 +2,14 @@
   display: grid;
   align-content: start;
   gap: 12px;
+  container-type: inline-size;
 }
 
 .wanted-heading,
-.wanted-actions {
+.wanted-actions,
+.wanted-list-actions,
+.wanted-section-actions,
+.wanted-rename {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -14,6 +18,20 @@
 
 .wanted-heading {
   justify-content: space-between;
+}
+
+.wanted-order-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.wanted-order-controls .men-button {
+  min-inline-size: 32px;
+}
+
+.wanted-order-controls [aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .wanted-note {
@@ -36,25 +54,83 @@
   gap: 8px;
 }
 
-.wanted-editor-quantity {
+.wanted-editor-item img {
+  flex-shrink: 0;
+}
+
+.wanted-editor-item h3 {
+  overflow-wrap: anywhere;
+}
+
+.wanted-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 24px;
+}
+
+.wanted-editor-quantity,
+.wanted-placement {
   display: grid;
   justify-items: start;
   gap: 5px;
+}
+
+.wanted-quantity,
+.wanted-placement .select-container,
+.wanted-placement input {
+  inline-size: 100%;
 }
 
 .wanted-quantity {
   max-width: 12rem;
 }
 
+.wanted-placement select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.wanted-placement label:not(:first-child) {
+  margin-block-start: 4px;
+}
+
 .wanted-actions {
+  justify-content: flex-end;
   margin-top: 4px;
 }
 
 .wanted-remove {
+  flex-shrink: 0;
   margin-inline-start: auto;
 }
 
-.wanted-editor [aria-disabled="true"] {
+.wanted-removal-dialog {
+  box-sizing: border-box;
+  inline-size: min(calc(100% - 24px), 26rem);
+  padding: 16px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wanted-removal-dialog[open] {
+  display: grid;
+  gap: 12px;
+}
+
+.wanted-removal-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.wanted-removal-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(10 15 11 / 75%);
+}
+
+:is(.wanted-editor, .wanted-rename) [aria-disabled="true"] {
   opacity: 0.55;
   cursor: wait;
 }
@@ -94,8 +170,44 @@
   color: var(--muted);
 }
 
-.wanted-section h3 {
+.wanted-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.wanted-section-ranked .wanted-section-heading {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-block-end: 0;
+  border-radius: 5px 5px 0 0;
+  background: var(--surface-raised);
+}
+
+.wanted-section-ranked .wanted-goals {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.wanted-section-progress {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wanted-rename,
+.wanted-rename .validation-error {
+  flex-basis: 100%;
+}
+
+.wanted-rename input {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  max-inline-size: 24rem;
 }
 
 .wanted-goal {
@@ -121,7 +233,11 @@
   text-align: end;
 }
 
-.wanted-edit {
+.wanted-complete {
+  color: var(--green);
+}
+
+.wanted-goal-action {
   grid-column: 4;
 }
 
@@ -312,7 +428,7 @@ summary.wanted-material-row:hover {
   margin-inline-start: 42px;
 }
 
-.wanted-ingredients .visually-hidden {
+.wanted-list .visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -342,8 +458,17 @@ summary.wanted-material-row:hover {
   text-overflow: ellipsis;
 }
 
-@media (width <= 480px) {
-  .wanted-ingredients {
+@container (width <= 460px) {
+  .wanted-editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wanted-rename input {
+    flex-basis: 100%;
+    max-inline-size: none;
+  }
+
+  .wanted-list .wanted-ingredients {
     margin-inline-start: 12px;
   }
 
@@ -366,7 +491,7 @@ summary.wanted-material-row:hover {
     text-align: start;
   }
 
-  .wanted-edit {
+  .wanted-goal-action {
     grid-area: 1 / 3 / 3;
   }
 }
@@ -381,7 +506,24 @@ summary.wanted-material-row:hover {
     align-content: center;
   }
 
-  .wanted-editor input.search-element-input {
+  :is(.wanted-editor, .wanted-rename) input.search-element-input {
+    font-size: 16px;
+  }
+
+  .wanted-section-actions .men-button,
+  .wanted-rename .men-button,
+  .wanted-editor .wanted-remove,
+  .wanted-actions .men-button {
+    min-height: 44px;
+  }
+
+  .wanted-order-controls .men-button {
+    min-height: 44px;
+    min-inline-size: 44px;
+  }
+
+  .wanted-placement select {
+    min-block-size: 44px;
     font-size: 16px;
   }
 

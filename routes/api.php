@@ -29,6 +29,8 @@ Route::middleware(AuthenticateGroup::class)->prefix('group/{group}')->group(func
     Route::get('/get-group-data', [GroupMemberController::class, 'getGroupData']);
     Route::get('/wanted-items', [GroupWantedItemController::class, 'index']);
     Route::put('/wanted-items', [GroupWantedItemController::class, 'update']);
+    Route::patch('/wanted-items/categories', [GroupWantedItemController::class, 'renameCategory']);
+    Route::patch('/wanted-items/categories/order', [GroupWantedItemController::class, 'reorder']);
     Route::delete('/wanted-items/{item}', [GroupWantedItemController::class, 'destroy'])->whereNumber('item');
     Route::get('/get-skill-data', [GroupMemberController::class, 'getSkillData']);
     Route::get('/collection-log', [GroupMemberController::class, 'getCollectionLog']);

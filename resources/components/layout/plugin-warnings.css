@@ -2,7 +2,6 @@
   flex-shrink: 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--link);
   border-radius: 3px;
   background: var(--surface);
   color: var(--text);

@@ -955,7 +955,8 @@
       ["Magic bird house", 969, [[1513, 1], [5318, 10]], null, 74, {"note": "Birdhouse seeds can be mixed. A reusable clockwork is assumed.", "requirements": {"Crafting": 75}}],
       ["Magic bird house", 969, [[22201, 1], [5318, 10]], null, 74, {"note": "Birdhouse seeds can be mixed. A reusable clockwork is assumed."}],
       ["Redwood bird house", 1200, [[19669, 1], [5318, 10]], null, 89, {"note": "Birdhouse seeds can be mixed. A reusable clockwork is assumed.", "requirements": {"Crafting": 90}}],
-      ["Redwood bird house", 1200, [[22204, 1], [5318, 10]], null, 89, {"note": "Birdhouse seeds can be mixed. A reusable clockwork is assumed."}]
+      ["Redwood bird house", 1200, [[22204, 1], [5318, 10]], null, 89, {"note": "Birdhouse seeds can be mixed. A reusable clockwork is assumed."}],
+      ["Catch stymphikes", 1725, [[33625, 1]], null, 82, {"estimated": true, "primaryConsumption": 2, "note": "A hunt can use one to three Letvek. This estimate assumes two per catch and full XP. Requires a spear and completion of The Blood Moon Rises."}]
     ],
     "Prayer": [
       ["Offer at a lit gilded altar", 15.7, [[526, 1]], null, 1, {"type": "gilded-altar", "burialExperience": 4.5, "ectofuntusExperience": 18}],
@@ -1117,7 +1118,8 @@
       ["Vorkaths head", 1000, [[2425, 1]], null, 1],
       ["Alchemical hydra heads", 2500, [[23077, 1]], null, 1],
       ["Offer shards with blessed wine", 5, [[29381, 1], [1993, 0.0025]], null, 30, {"type": "bone-shards"}],
-      ["Offer shards with blessed sunfire wine", 6, [[29381, 1], [29382, 0.0025]], null, 30, {"type": "bone-shards"}]
+      ["Offer shards with blessed sunfire wine", 6, [[29381, 1], [29382, 0.0025]], null, 30, {"type": "bone-shards"}],
+      ["Blessed bone shards", 0, [[29378, 1]], [29381, 45], 1]
     ],
     "Sailing": [
       ["Sort small salvage", 5.5, [[32847, 1]], null, 15],

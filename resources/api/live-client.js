@@ -11,7 +11,13 @@ import {
   updateMemberColor,
 } from "./requests/group-members";
 import { fetchSkillData } from "./requests/skill-data";
-import { fetchWantedItems, removeWantedItem, saveWantedItem } from "./requests/wanted-items";
+import {
+  fetchWantedItems,
+  removeWantedItem,
+  renameWantedCategory,
+  reorderWanted,
+  saveWantedItem,
+} from "./requests/wanted-items";
 
 export default class LiveClient {
   baseURL = __API_URL__;
@@ -46,6 +52,14 @@ export default class LiveClient {
 
   removeWantedItem(itemId, expectedQuantity) {
     return removeWantedItem({ baseURL: this.baseURL, credentials: this.credentials, itemId, expectedQuantity });
+  }
+
+  renameWantedCategory(category, name) {
+    return renameWantedCategory({ baseURL: this.baseURL, credentials: this.credentials, category, name });
+  }
+
+  reorderWanted(order, expectedOrder, category) {
+    return reorderWanted({ baseURL: this.baseURL, credentials: this.credentials, order, expectedOrder, category });
   }
 
   fetchSkillData(range) {

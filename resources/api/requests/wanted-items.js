@@ -6,26 +6,27 @@ export const MAX_WANTED_QUANTITY = 2_147_483_647;
 const goalSchema = z.object({
   item_id: z.uint32().positive(),
   target_quantity: z.int().min(1).max(MAX_WANTED_QUANTITY),
+  category: z.string().optional(),
+  category_position: z.uint32().positive().optional(),
+  priority: z.uint32().positive().optional(),
 });
 const goalsSchema = z.array(goalSchema);
-const conflictSchema = z.object({
-  item_id: goalSchema.shape.item_id.optional(),
+const categoryChangeSchema = z.object({ goals: goalsSchema, error: z.string().optional() });
+const savedGoalSchema = goalSchema.extend({ goals: goalsSchema.optional() });
+const conflictSchema = savedGoalSchema.extend({
   target_quantity: goalSchema.shape.target_quantity.nullable(),
 });
 
 export class WantedItemConflict extends Error {
-  constructor(currentQuantity, itemId) {
+  constructor(current) {
     super("The wanted item changed since it was opened.");
-    this.currentQuantity = currentQuantity;
-    this.itemId = itemId;
+    this.current = current;
   }
 }
 
 async function checkWriteResponse(response, message) {
   if (response.status === 409) {
-    const { item_id: itemId, target_quantity: currentQuantity } = conflictSchema.parse(await response.json());
-
-    throw new WantedItemConflict(currentQuantity, itemId);
+    throw new WantedItemConflict(conflictSchema.parse(await response.json()));
   }
 
   if (!response.ok) {
@@ -54,7 +55,7 @@ export async function saveWantedItem({ baseURL, credentials, goal }) {
 
   await checkWriteResponse(response, "Could not save wanted item.");
 
-  return goalSchema.parse(await response.json());
+  return savedGoalSchema.parse(await response.json());
 }
 
 export async function removeWantedItem({ baseURL, credentials, itemId, expectedQuantity }) {
@@ -65,4 +66,31 @@ export async function removeWantedItem({ baseURL, credentials, itemId, expectedQ
   });
 
   await checkWriteResponse(response, "Could not remove wanted item.");
+}
+
+async function changeWantedCategories({ baseURL, credentials, path, changes }) {
+  const response = await request(`${baseURL}/group/${credentials.name}/wanted-items/categories${path}`, {
+    method: "PATCH",
+    headers: { Authorization: credentials.token, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(changes),
+  });
+
+  if (!response.ok && response.status !== 409) {
+    throw new Error("Could not change wanted groups.", { cause: response });
+  }
+
+  return categoryChangeSchema.parse(await response.json());
+}
+
+export function renameWantedCategory({ baseURL, credentials, category, name }) {
+  return changeWantedCategories({ baseURL, credentials, path: "", changes: { category, name } });
+}
+
+export function reorderWanted({ baseURL, credentials, order, expectedOrder, category }) {
+  return changeWantedCategories({
+    baseURL,
+    credentials,
+    path: "/order",
+    changes: { order, expected_order: expectedOrder, category },
+  });
 }

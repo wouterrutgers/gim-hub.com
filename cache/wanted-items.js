@@ -5,7 +5,10 @@ const { loadRestrictedItemPages, loadUnavailableItemIds } = require("./unavailab
 
 const BUCKET_PAGE_SIZE = 500;
 const MANUALLY_EXCLUDED_ITEMS = new Map([[617, "fake_coins"]]);
-const INTERFACE_GAMEVAL = /(?:^|_)skillguide_|^poh_.*_league_?\d|^league_\d+_(?:poh_|pool_)/;
+const INTERFACE_GAMEVAL = /(?:^|_)skillguide_|^poh_.*_league_?\d|^league_\d+_(?:poh_|pool_)|_sidepanel$/;
+const ARENA_EQUIPMENT_GAMEVAL =
+  /^pvpa_(?:maomas_|koriffs_|saikas_|(?:(?:superior|elite)_)?calamity_(?:chest|breeches)(?:_|$)|arena_wristbands_(?:mithril|rune|barrows)$)/;
+const UNBANKABLE_MINIGAME_GAMEVAL = /^(?:magictraining_|fake_[a-z]+_arrow$|(?:pvpa|castlewars)_rune_replacement$)/;
 const ELEMENTAL_COMBINATION_RUNES = {
   554: [4694, 4697, 4699], // Fire: steam, smoke, lava
   555: [4694, 4695, 4698], // Water: steam, mist, mud
@@ -512,7 +515,8 @@ async function buildWantedItems(catalogue, cacheItems, itemVariations) {
       legacy ||
       trackingPlaceholder ||
       /^(?:(?:cert_)?beta_|placeholder_|nosave_)/.test(gameVal) ||
-      (unbankable && gameVal.startsWith("magictraining_"))
+      ARENA_EQUIPMENT_GAMEVAL.test(gameVal) ||
+      (unbankable && UNBANKABLE_MINIGAME_GAMEVAL.test(gameVal))
     ) {
       unavailable.add(Number(itemId));
     } else if (!item.lastManStanding) {

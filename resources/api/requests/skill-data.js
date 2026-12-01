@@ -4,6 +4,10 @@ import { utc } from "@date-fns/utc";
 import { dateSchema } from "./shared";
 
 export function rangeForPeriod(period, end = new Date()) {
+  if (period === "YearToDate") {
+    return { start: new Date(Date.UTC(end.getUTCFullYear(), 0, 1)), end };
+  }
+
   const durations = { Day: { days: 1 }, Week: { weeks: 1 }, Month: { months: 1 }, Year: { years: 1 } };
 
   return { start: period === "All" ? undefined : DateFNS.sub(end, durations[period], { in: utc }), end };

@@ -16,7 +16,7 @@ class SkillHistory
     /**
      * @return array{start: string, end: string, earliest: ?string, members: list<array{name: string, skill_data: list<array{time: string, data: list<int>}>}>}
      */
-    public function get(Group $group, ?CarbonImmutable $start, CarbonImmutable $end): array
+    public function get(Group $group, ?CarbonImmutable $start, CarbonImmutable $end, bool $baselineBeforeStart = false): array
     {
         $members = $group->members()->where('name', '!=', Member::SHARED_MEMBER)->get();
         $firstSamples = SkillStat::whereIn('member_id', $members->modelKeys())
@@ -32,7 +32,7 @@ class SkillHistory
             'earliest' => is_null($earliest) ? null : CarbonImmutable::parse($earliest)->toIso8601ZuluString(),
             'members' => $members->map(fn (Member $member): array => [
                 'name' => $member->name,
-                'skill_data' => $this->samples($member, $firstSamples->where('member_id', '=', $member->id), $start, $end),
+                'skill_data' => $this->samples($member, $firstSamples->where('member_id', '=', $member->id), $start, $end, $baselineBeforeStart),
             ])->all(),
         ];
     }
@@ -41,7 +41,7 @@ class SkillHistory
      * @param  Collection<int, SkillStat>  $firstSamples
      * @return list<array{time: string, data: list<int>}>
      */
-    protected function samples(Member $member, Collection $firstSamples, CarbonImmutable $start, CarbonImmutable $end): array
+    protected function samples(Member $member, Collection $firstSamples, CarbonImmutable $start, CarbonImmutable $end, bool $baselineBeforeStart): array
     {
         $firstSamples = $firstSamples->pluck('first_sample', 'type');
         $bucketSeconds = max(1, (int) ceil(($end->getTimestamp() - $start->getTimestamp()) / static::DISPLAY_SAMPLES));
@@ -63,13 +63,13 @@ class SkillHistory
                 $query->where('created_at', '<', $period->bucketStart($finerStart));
             }
 
-            $previous = (clone $query)->where('created_at', '<=', $start)->orderByDesc('created_at')->orderByDesc('id')->first();
+            $previous = (clone $query)->where('created_at', $baselineBeforeStart ? '<' : '<=', $start)->orderByDesc('created_at')->orderByDesc('id')->first();
 
             if (! is_null($previous) && (is_null($baseline) || $previous->created_at > $baseline->created_at)) {
                 $baseline = $previous;
             }
 
-            foreach ((clone $query)->where('created_at', '>', $start)->orderBy('created_at')->orderBy('id')->cursor() as $sample) {
+            foreach ((clone $query)->where('created_at', $baselineBeforeStart ? '>=' : '>', $start)->orderBy('created_at')->orderBy('id')->cursor() as $sample) {
                 if (is_null($first) || $sample->created_at < $first->created_at) {
                     $first = $sample;
                 }

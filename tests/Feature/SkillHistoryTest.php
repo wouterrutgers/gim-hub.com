@@ -24,6 +24,24 @@ it('uses server time for preset ranges without requiring browser timestamps', fu
         ->assertJsonPath('members.0.skill_data.1.time', '2026-09-07T12:55:00Z');
 });
 
+it('returns a baseline before the January bucket and includes December gains in the year to date', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-07T13:00:00Z'));
+    $group = $this->createSnapshotGroup();
+    $member = $this->createCompleteSnapshotMember($group);
+
+    foreach (['2025-12-01' => 100_000, '2026-01-01' => 110_000, '2026-12-01' => 110_500] as $month => $experience) {
+        $member->skillStats()->create(['type' => 'monthly', 'skills' => array_fill(0, 24, $experience), 'created_at' => $month]);
+    }
+
+    $response = $this->withHeader('Authorization', $group->hash)
+        ->getJson("/api/group/{$group->name}/get-skill-data?period=YearToDate")
+        ->assertOk()
+        ->assertJsonPath('start', '2026-01-01T00:00:00Z')
+        ->assertJsonPath('end', '2026-12-07T13:00:00Z');
+
+    expect(array_column(array_column($response->json('members.0.skill_data'), 'data'), 0))->toBe([100_000, 110_000, 110_500]);
+});
+
 it('returns scoped range samples with an exact preceding baseline and all skills', function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-09-07 13:00:00'));
     $group = $this->createSnapshotGroup();

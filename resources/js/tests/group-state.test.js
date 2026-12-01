@@ -75,6 +75,16 @@ describe("group state", function describeGroupState() {
     expect(updatedState.memberStates.has("Wise Old Man")).toBe(false);
   });
 
+  it("keeps collection logs that arrive before the first roster update", function testEarlyCollection() {
+    const collection = new Map([[4151, 2]]);
+    const initialState = updateGroupState(createGroupState(), new Map([["Alice", { collection }]]), { partial: true });
+    const { updates } = mapGroupResponse([{ id: 1, name: "Alice" }]);
+
+    const updatedState = updateGroupState(initialState, updates);
+
+    expect(updatedState.collections.get("Alice")).toEqual(collection);
+  });
+
   it("preserves unchanged snapshots and collections when a member is renamed", function testMemberRename() {
     const bank = new Map([[995, { itemID: 995, quantity: 100 }]]);
     const collection = new Map([[4151, 1]]);

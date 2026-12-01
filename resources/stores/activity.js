@@ -7,6 +7,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
   const apiStore = useApiStore();
   const records = shallowRef(new Map());
   const loaded = ref(false);
+  const fromTime = ref();
   const olderCursor = ref();
   const loadingOlder = ref(false);
   const olderError = ref(false);
@@ -84,6 +85,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
     function connect(client, _previous, onCleanup) {
       records.value = new Map();
       loaded.value = false;
+      fromTime.value = undefined;
       olderCursor.value = undefined;
       loadingOlder.value = false;
       olderError.value = false;
@@ -94,10 +96,9 @@ export const useActivityStore = defineStore("activity", function createActivityS
 
       let cancelled = false;
       let timeout;
-      let fromTime;
       async function poll() {
         try {
-          const response = await client.fetchActivity({ fromTime });
+          const response = await client.fetchActivity({ fromTime: fromTime.value });
 
           if (cancelled) {
             return;
@@ -105,11 +106,11 @@ export const useActivityStore = defineStore("activity", function createActivityS
 
           mergeEntries(response.entries);
 
-          if (!fromTime) {
+          if (!fromTime.value) {
             olderCursor.value = response.older_cursor;
           }
 
-          fromTime = response.from_time;
+          fromTime.value = response.from_time;
           loaded.value = true;
         } catch (reason) {
           console.error("Failed to fetch group activity", reason);
@@ -131,6 +132,7 @@ export const useActivityStore = defineStore("activity", function createActivityS
   return {
     entries,
     loaded,
+    fromTime,
     olderCursor,
     loadingOlder,
     olderError,

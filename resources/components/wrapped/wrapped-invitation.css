@@ -1,0 +1,106 @@
+.wrapped-invitation {
+  --invitation-gold: #f2c77e;
+  --invitation-field: #172136;
+
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr) auto 44px;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.wrapped-invitation-art {
+  display: grid;
+  align-self: stretch;
+  min-height: 78px;
+  place-items: center;
+  border: 1px solid #a388605e;
+  background:
+    linear-gradient(#17213652, #172136a8),
+    url("../../assets/map-tiles/0_49_51.webp") center / cover;
+}
+
+.wrapped-invitation-helm {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid var(--invitation-gold);
+  border-radius: 50%;
+  background: var(--invitation-field);
+  box-shadow: 0 0 0 3px #172136aa;
+}
+
+.wrapped-invitation-helm img {
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.wrapped-invitation-copy h2 {
+  margin: 0;
+  color: inherit;
+}
+
+.wrapped-invitation-copy p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+
+.wrapped-invitation .wrapped-invitation-open {
+  min-height: 44px;
+}
+
+.wrapped-invitation .wrapped-invitation-dismiss {
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.wrapped-invitation .wrapped-invitation-dismiss:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+@media (width <= 600px) {
+  .wrapped-invitation {
+    grid-template-columns: 62px minmax(0, 1fr) 44px;
+    gap: 8px;
+  }
+
+  .wrapped-invitation-art {
+    grid-row: span 2;
+  }
+
+  .wrapped-invitation-helm {
+    width: 46px;
+    height: 46px;
+  }
+
+  .wrapped-invitation-helm img {
+    width: 36px;
+    height: 32px;
+  }
+
+  .wrapped-invitation-copy {
+    padding-top: 6px;
+  }
+
+  .wrapped-invitation-open {
+    grid-area: 2 / 2 / 3 / -1;
+    justify-self: start;
+  }
+
+  .wrapped-invitation-dismiss {
+    grid-area: 1 / 3;
+  }
+}

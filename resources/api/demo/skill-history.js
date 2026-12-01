@@ -38,15 +38,16 @@ export function getDemoSkillHistory(state, { period, start, end }) {
 
   const earliest = state.skillData.values().next().value?.[0].time ?? null;
   start ??= earliest ?? DateFNS.subDays(end, 1);
+  const baselineEnd = period === "YearToDate" ? start.getTime() - 1 : start.getTime();
   const bucketMilliseconds = Math.max(1000, Math.ceil((end - start) / 1500 / 1000) * 1000);
   const members = new Map();
 
   for (const [member, samples] of state.skillData) {
     const baseline = samples.findLast(function isBaseline(sample) {
-      return sample.time <= start;
+      return sample.time <= baselineEnd;
     });
     const visible = samples.filter(function isVisible(sample) {
-      return sample.time > start && sample.time <= end;
+      return sample.time > baselineEnd && sample.time <= end;
     });
     const buckets = new Map();
 

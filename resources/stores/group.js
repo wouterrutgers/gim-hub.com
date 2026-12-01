@@ -17,6 +17,7 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
   const gameDataStore = useGameDataStore();
   const state = shallowRef(createGroupState());
   const collectionLogsLoaded = ref(false);
+  const collectionLogsError = ref(false);
   const loaded = ref(false);
   const syncError = ref(false);
 
@@ -52,19 +53,29 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
       throw new Error("No active API connection.");
     }
 
-    const collections = await client.fetchGroupCollectionLogs();
+    try {
+      const collections = await client.fetchGroupCollectionLogs();
 
-    if (apiStore.client !== client) {
-      return;
+      if (apiStore.client !== client) {
+        return;
+      }
+
+      const updates = new Map();
+
+      for (const [name, collection] of collections) {
+        updates.set(name, { collection });
+      }
+
+      state.value = updateGroupState(state.value, updates, { partial: true });
+      collectionLogsLoaded.value = true;
+      collectionLogsError.value = false;
+    } catch (reason) {
+      if (apiStore.client === client && !collectionLogsLoaded.value) {
+        collectionLogsError.value = true;
+      }
+
+      throw reason;
     }
-
-    const updates = new Map();
-
-    for (const [name, collection] of collections) {
-      updates.set(name, { collection });
-    }
-
-    state.value = updateGroupState(state.value, updates, { partial: true });
   }
 
   watch(
@@ -74,6 +85,7 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
     function connectClient(client, _previousClient, onCleanup) {
       state.value = createGroupState();
       collectionLogsLoaded.value = false;
+      collectionLogsError.value = false;
       loaded.value = false;
       syncError.value = false;
 
@@ -117,15 +129,9 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
         }
       }
 
-      refreshCollectionLogs(client)
-        .catch(function reportCollectionLogError(reason) {
-          console.error("Failed to fetch collection logs", reason);
-        })
-        .finally(function finishCollectionLogs() {
-          if (!cancelled) {
-            collectionLogsLoaded.value = true;
-          }
-        });
+      refreshCollectionLogs(client).catch(function reportCollectionLogError(reason) {
+        console.error("Failed to fetch collection logs", reason);
+      });
       void pollGroupData();
 
       onCleanup(function disconnectClient() {
@@ -144,6 +150,7 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
     collections,
     experienceDrops,
     collectionLogsLoaded,
+    collectionLogsError,
     loaded,
     syncError,
     updateMemberColors,

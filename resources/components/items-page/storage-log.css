@@ -1,0 +1,190 @@
+.storage-log {
+  display: grid;
+  grid-template-columns: minmax(0, 64rem);
+  align-content: start;
+  gap: 12px;
+  container: storage-log / inline-size;
+}
+
+.storage-log-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.storage-log-chest {
+  display: grid;
+  box-sizing: border-box;
+  inline-size: 44px;
+  block-size: 44px;
+  place-items: center;
+  border: 1px solid var(--light-border);
+  border-radius: 3px;
+  background-color: var(--surface);
+}
+
+.storage-log-intro {
+  flex: 1 1 13rem;
+  min-inline-size: 0;
+}
+
+.storage-log-intro h2,
+.storage-log-status h3 {
+  margin: 0;
+  font: 24px / 1.15 var(--font-game);
+}
+
+.storage-log-intro p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.storage-log-status {
+  margin: 0;
+  padding: 14px;
+}
+
+.storage-log-timeline,
+.storage-log-direction ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storage-log-timeline {
+  gap: 8px;
+}
+
+.storage-log-entry {
+  min-inline-size: 0;
+}
+
+.storage-log-entry-header,
+.storage-log-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.storage-log-entry-header {
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-block-end: 1px solid var(--border);
+  background-color: var(--surface-raised);
+  font: 0.875em / 1.4 var(--font-body);
+}
+
+.storage-log-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-log-date {
+  min-inline-size: 6.25em;
+  font-weight: 600;
+}
+
+.storage-log-clock,
+.storage-log-synced-by {
+  color: var(--muted);
+}
+
+.storage-log-synced-by {
+  overflow-wrap: anywhere;
+}
+
+.storage-log-synced-by strong {
+  color: var(--text);
+}
+
+.storage-log-directions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background-color: var(--surface);
+}
+
+.storage-log-direction {
+  min-inline-size: 0;
+  padding: 9px 12px;
+}
+
+.storage-log-added {
+  --storage-log-direction-color: var(--green);
+}
+
+.storage-log-removed {
+  --storage-log-direction-color: var(--red);
+}
+
+.storage-log-added + .storage-log-removed {
+  border-block-start: 1px solid var(--border);
+}
+
+@container storage-log (inline-size >= 32rem) {
+  .storage-log-directions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .storage-log-removed {
+    grid-column: 2;
+  }
+
+  .storage-log-added + .storage-log-removed {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--border);
+  }
+}
+
+.storage-log-direction h3 {
+  margin: 0 0 4px;
+  color: var(--storage-log-direction-color);
+  font-size: 12px;
+}
+
+.storage-log-direction li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 34px;
+  overflow-wrap: anywhere;
+}
+
+.storage-log-direction li + li {
+  border-block-start: 1px solid var(--light-border);
+}
+
+.storage-log-item-icon {
+  display: grid;
+  block-size: 32px;
+  place-items: center;
+}
+
+.storage-log-item-icon img {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+
+.storage-log-quantity {
+  color: var(--storage-log-direction-color);
+  font: 19px / 1.1 var(--font-game);
+  white-space: nowrap;
+}
+
+.storage-log-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-log-footer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}

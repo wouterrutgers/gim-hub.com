@@ -227,6 +227,7 @@
   <section
     class="activity-feed rsborder rsbackground"
     :class="{ 'activity-comparison-feed': comparing }"
+    :style="comparing ? { '--comparison-player-count': comparisonPlayers.length } : undefined"
     aria-label="Group activity"
   >
     <Modal :open="open" :component="CollectionLogWindow" :component-props="componentProps" @close="closeModal" />

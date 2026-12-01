@@ -11,6 +11,7 @@ import {
   updateMemberColor,
 } from "./requests/group-members";
 import { fetchSkillData } from "./requests/skill-data";
+import { fetchStorageLog } from "./requests/storage-log";
 import {
   fetchWantedItems,
   removeWantedItem,
@@ -40,6 +41,10 @@ export default class LiveClient {
 
   fetchGroupData(fromTime) {
     return fetchGroupData({ baseURL: this.baseURL, credentials: this.credentials, fromTime });
+  }
+
+  fetchStorageLog(options) {
+    return fetchStorageLog({ baseURL: this.baseURL, credentials: this.credentials, ...options });
   }
 
   fetchWantedItems() {

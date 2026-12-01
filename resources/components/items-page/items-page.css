@@ -185,7 +185,8 @@
   gap: 10px;
 }
 
-.items-view-toggle .men-button[aria-pressed="true"] {
+.items-view-toggle .men-button[aria-pressed="true"],
+.items-page-header a[aria-current="page"] {
   border-color: var(--orange);
   background: var(--selected);
   color: var(--text);
@@ -200,6 +201,15 @@
 .items-view-toggle {
   flex-shrink: 0;
   gap: 4px;
+}
+
+.items-page-header .items-view-toggle {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+
+.items-page-header a[aria-current="page"] {
+  font-weight: bold;
 }
 
 @container (inline-size < 31rem) {
@@ -227,7 +237,8 @@
 
 .items-scroll-area,
 .wanted-list,
-.banked-experience {
+.banked-experience,
+.storage-log {
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -238,12 +249,12 @@
   padding: 3px;
 }
 
-.workspace-page > :is(.items-scroll-area, .wanted-list, .banked-experience) {
+.workspace-page > :is(.items-scroll-area, .wanted-list, .banked-experience, .storage-log) {
   margin-inline: -5px calc(-1 * var(--items-scroll-gutter));
   padding-inline: 5px;
 }
 
-.workspace-page > :is(.wanted-list, .banked-experience) {
+.workspace-page > :is(.wanted-list, .banked-experience, .storage-log) {
   min-inline-size: 0;
   min-block-size: 0;
   margin-block-start: -5px;
@@ -569,6 +580,10 @@
 }
 
 @media (width <= 767px) {
+  .items-page-header .men-button {
+    padding-inline: 7px;
+  }
+
   .items-filter-actions .men-button,
   #items-page-head .men-button {
     padding: 5px 8px;
@@ -582,6 +597,12 @@
   .item-inspector {
     height: auto;
     overflow: visible;
+  }
+}
+
+@media (width <= 360px) {
+  .items-page-header .men-button {
+    padding-inline: 5px;
   }
 }
 

@@ -223,11 +223,7 @@
     >
       {{ player.name }}: {{ sources.get(player.identifier).history.error }}
     </p>
-    <table
-      v-if="props.players.length"
-      class="activity-comparison-table"
-      :style="{ '--comparison-player-count': props.players.length }"
-    >
+    <table v-if="props.players.length" class="activity-comparison-table">
       <thead>
         <tr>
           <th scope="col">Activity</th>

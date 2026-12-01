@@ -5,6 +5,10 @@
   container-type: inline-size;
 }
 
+.wanted-list > :is(.wanted-heading, .wanted-section, .wanted-editor) {
+  max-inline-size: 64rem;
+}
+
 .wanted-heading,
 .wanted-actions,
 .wanted-list-actions,
@@ -44,8 +48,13 @@
 
 .wanted-editor {
   display: grid;
+  box-sizing: border-box;
   gap: 8px;
   padding: 12px;
+}
+
+.wanted-editor:has(> #wanted-search) {
+  max-inline-size: none;
 }
 
 .wanted-editor-item {

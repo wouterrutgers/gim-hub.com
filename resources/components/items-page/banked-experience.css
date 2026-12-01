@@ -8,6 +8,7 @@
   display: grid;
   align-content: start;
   gap: 12px;
+  max-inline-size: 72rem;
   container: banked-workspace / inline-size;
 }
 

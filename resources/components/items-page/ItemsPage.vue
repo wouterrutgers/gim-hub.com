@@ -1,6 +1,6 @@
 <script setup>
   import { computed, nextTick, ref, watch, watchPostEffect } from "vue";
-  import { useRoute, useRouter } from "vue-router";
+  import { useRoute } from "vue-router";
   import * as Member from "../../game/member";
   import { useGameDataStore } from "../../stores/game-data";
   import { useGroupStore } from "../../stores/group";
@@ -18,6 +18,7 @@
   import ItemBank from "./ItemBank.vue";
   import ItemPanel from "./ItemPanel.vue";
   import ItemsPageTutorialWindow from "./ItemsPageTutorialWindow.vue";
+  import StorageLog from "./StorageLog.vue";
   import WantedList from "./WantedList.vue";
   import "./items-page.css";
 
@@ -31,12 +32,17 @@
   ];
   const DEFAULT_SORT_CATEGORY = "GE total price";
   const DEFAULT_CONTAINER_FILTER = "All";
+  const itemsViews = [
+    { label: "Group bank", value: undefined },
+    { label: "Storage log", value: "storage-log" },
+    { label: "Wanted", value: "wanted" },
+    { label: "Banked XP", value: "banked-xp" },
+  ];
 
   const gameDataStore = useGameDataStore();
   const groupStore = useGroupStore();
   const settingsStore = useSettingsStore();
   const route = useRoute();
-  const router = useRouter();
 
   const [searchFilterUserString, setSearchFilterUserString] = useRememberedState({
     key: "search-filter",
@@ -56,18 +62,21 @@
   });
   const gearscapeExportStatus = ref("idle");
   const filtersExpanded = ref(false);
-  const wantedView = computed(function getWantedView() {
-    return route.query.view === "wanted";
+  const activeView = computed(function getActiveView() {
+    return itemsViews.find(function matchesRoute(view) {
+      return view.value === route.query.view;
+    })?.value;
   });
-  const bankedExperienceView = computed(function getBankedExperienceView() {
-    return route.query.view === "banked-xp";
+  const wantedView = computed(function getWantedView() {
+    return activeView.value === "wanted";
   });
   const bankView = computed(function getBankView() {
-    return !wantedView.value && !bankedExperienceView.value;
+    return activeView.value === undefined;
   });
   const itemBank = ref();
   const wantedList = ref();
   const bankedExperience = ref();
+  const storageLog = ref();
   const selectedItemDetails = ref();
   const [selectedItemIdentifier, setSelectedItemIdentifier] = useRememberedState({
     key: "bank-selected-item",
@@ -372,15 +381,6 @@
     settingsStore.setPinnedItemIds([...newPinnedItems]);
   }
 
-  function openItemsView(view) {
-    void router.push({ query: { ...route.query, view } });
-  }
-
-  function openBank() {
-    const { view: _view, ...query } = route.query;
-    void router.push({ query });
-  }
-
   function toggleMember(name) {
     const newMemberFilter = new Set(memberFilter.value);
 
@@ -441,7 +441,11 @@
   });
 
   watchPostEffect(function observeItemsScrollbar(onCleanup) {
-    const view = bankView.value ? itemBank.value : wantedView.value ? wantedList.value : bankedExperience.value;
+    const view = bankView.value
+      ? itemBank.value
+      : wantedView.value
+        ? wantedList.value
+        : (bankedExperience.value ?? storageLog.value);
 
     if (!view) {
       return;
@@ -473,29 +477,25 @@
   />
 
   <header class="items-page-header">
-    <div class="items-view-toggle" role="group" aria-label="Items view">
-      <button type="button" class="men-button" :class="{ active: bankView }" :aria-pressed="bankView" @click="openBank">
-        Group bank
-      </button>
-      <button
-        type="button"
-        class="men-button"
-        :class="{ active: wantedView }"
-        :aria-pressed="wantedView"
-        @click="openItemsView('wanted')"
+    <nav class="items-view-toggle" aria-label="Items views">
+      <RouterLink
+        v-for="view in itemsViews"
+        :key="view.label"
+        v-slot="{ href, navigate }"
+        :to="{ query: { ...route.query, view: view.value } }"
+        custom
       >
-        Wanted
-      </button>
-      <button
-        type="button"
-        class="men-button"
-        :class="{ active: bankedExperienceView }"
-        :aria-pressed="bankedExperienceView"
-        @click="openItemsView('banked-xp')"
-      >
-        Banked XP
-      </button>
-    </div>
+        <a
+          :href="href"
+          class="men-button"
+          :class="{ active: activeView === view.value }"
+          :aria-current="activeView === view.value ? 'page' : undefined"
+          @click="navigate"
+        >
+          {{ view.label }}
+        </a>
+      </RouterLink>
+    </nav>
     <div
       v-if="bankView && groupStore.loaded && groupStore.items.size"
       class="items-summary"
@@ -513,7 +513,8 @@
     </div>
   </header>
   <WantedList v-show="wantedView" ref="wantedList" :active="wantedView" />
-  <BankedExperience v-if="bankedExperienceView" ref="bankedExperience" />
+  <BankedExperience v-if="activeView === 'banked-xp'" ref="bankedExperience" />
+  <StorageLog v-if="activeView === 'storage-log'" ref="storageLog" />
 
   <LoadingScreen v-if="bankView && !groupStore.loaded" />
   <div v-else-if="bankView && groupStore.items.size <= 0" id="items-page-no-items" class="rsborder rsbackground">

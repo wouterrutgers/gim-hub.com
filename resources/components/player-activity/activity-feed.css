@@ -294,8 +294,18 @@
 }
 
 .activity-page-feed {
+  --comparison-label-width: 200px;
+
+  box-sizing: border-box;
+  max-inline-size: 64rem;
   container: activity-page / inline-size;
   font-size: 13px;
+}
+
+@media (width > 767px) {
+  .activity-page-feed.activity-comparison-feed {
+    max-inline-size: calc(var(--comparison-label-width) + max(1, var(--comparison-player-count)) * 14rem);
+  }
 }
 
 .activity-page-feed .activity-feed-filters {
@@ -306,8 +316,9 @@
 
 .activity-page-feed .activity-feed-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, max-content) auto;
   align-items: start;
+  justify-content: start;
   gap: 12px;
   padding: 20px 20px 12px;
 }
@@ -369,7 +380,6 @@
 
 .activity-comparison-scroll {
   --comparison-inset: 20px;
-  --comparison-label-width: 200px;
 
   flex: 1;
   min-height: 0;

@@ -18,6 +18,7 @@ export default class DemoClient {
   demoData;
   gameData;
   gameDataPromise;
+  storageLogStartedAt = Date.now();
   wantedItems = new Map([
     [11889, { item_id: 11889, target_quantity: 5 }],
     [25862, { item_id: 25862, target_quantity: 1, category: "Raids", priority: 1 }],
@@ -182,6 +183,50 @@ export default class DemoClient {
     advanceActivity(this.state, members);
 
     return members;
+  }
+
+  async fetchStorageLog({ after } = {}) {
+    const changesBySnapshot = [
+      [
+        [560, 750],
+        [565, 300],
+        [385, -84],
+        [3024, -12],
+      ],
+      [
+        [1513, 240],
+        [536, 120],
+      ],
+      [
+        [11802, -1],
+        [7946, -150],
+      ],
+      [
+        [995, 1250000],
+        [4151, 1],
+        [12934, -250],
+      ],
+      [
+        [385, 180],
+        [3024, 24],
+      ],
+    ];
+    const hoursAgo = [1, 3, 8, 24, 31];
+    const syncedBy = ["Cow31337Killer", "Thurgo", "xXgamerXx", "Gary", "Thurgo"];
+
+    return {
+      entries: changesBySnapshot
+        .map((changes, index) => ({
+          id: changesBySnapshot.length - index,
+          recorded_at: new Date(this.storageLogStartedAt - hoursAgo[index] * 3600000),
+          synced_by: syncedBy[index],
+          changes: changes.map(([item_id, quantity]) => ({ item_id, quantity })),
+        }))
+        .filter(function isNewer(entry) {
+          return after === undefined || entry.id > after;
+        }),
+      older_cursor: null,
+    };
   }
 
   async fetchWantedItems() {

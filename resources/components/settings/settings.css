@@ -3,6 +3,7 @@
   flex-wrap: wrap;
   gap: 20px;
   align-items: start;
+  max-inline-size: 64rem;
   overflow-y: auto;
 }
 

@@ -90,10 +90,6 @@
     return history.value.end.getUTCFullYear();
   });
 
-  const period = computed(function getPeriod() {
-    return `${date(history.value.start)} to ${date(history.value.end)} ${year.value}`;
-  });
-
   function describeCard({ groupName, period, recap, collectionAvailable, isDemo }) {
     return [
       `${groupName} Wrapped${isDemo ? " demo" : ""}, ${period}`,
@@ -287,7 +283,7 @@
       });
       const details = {
         groupName: groupName.value,
-        period: period.value,
+        period: `${year.value} so far`,
         recap: recap.value,
         collectionAvailable,
         isDemo: apiStore.isDemo,
@@ -386,10 +382,9 @@
                 <dd>{{ number(recap.ninetynines) }}</dd>
               </div>
             </dl>
-            <p class="wrapped-caption">Gains are measured between recorded skill updates from {{ period }} (UTC).</p>
           </div>
           <div class="wrapped-panel">
-            <p class="wrapped-label">Group XP gained</p>
+            <p class="wrapped-label">Group XP gained this year</p>
             <strong class="wrapped-total" :title="number(recap.experience)">{{ compact(recap.experience) }}</strong>
             <div v-for="player in recap.members" :key="player.id" class="wrapped-bar-row">
               <div>
@@ -413,7 +408,7 @@
         <template v-else-if="chapter === 2">
           <div>
             <p v-if="recap.skills.length" class="wrapped-label">Your group’s biggest XP gain</p>
-            <h1 ref="heading" tabindex="-1">{{ recap.skills[0]?.skill ?? "No XP gains recorded yet" }}</h1>
+            <h1 ref="heading" tabindex="-1">{{ recap.skills[0]?.skill ?? "No XP gains to show yet" }}</h1>
             <p v-if="recap.skills.length" class="wrapped-lead">
               {{ Math.round(percent(recap.skills[0].experience, recap.experience)) }}% of all XP your group gained.
             </p>
@@ -453,7 +448,7 @@
                 <h2>{{ member.skills[0].skill }}</h2>
               </div>
             </div>
-            <h2 v-else>{{ member.name }} has no recorded XP gains yet</h2>
+            <h2 v-else>No XP gains to show for {{ member.name }} yet</h2>
             <dl class="wrapped-metrics">
               <div>
                 <dt>XP gained</dt>
@@ -469,8 +464,8 @@
                 <span>{{ skill.skill }}</span><strong>{{ number(skill.experience) }} <small>XP</small></strong>
               </li>
             </ol>
-            <p class="wrapped-caption">
-              {{ member.trackedFrom ? `Recorded since ${date(member.trackedFrom)}` : "No skill history recorded yet" }}
+            <p v-if="member.trackedFrom && member.trackedFrom > history.start" class="wrapped-caption">
+              Since {{ date(member.trackedFrom) }}
             </p>
           </div>
         </template>
@@ -478,8 +473,7 @@
         <template v-else-if="chapter === 4">
           <div>
             <h1 ref="heading" tabindex="-1">Recent adventures</h1>
-            <p class="wrapped-lead">{{ date(recap.recent.start) }} to {{ date(history.end) }} {{ year }} (UTC)</p>
-            <p class="wrapped-caption">Highlights cover up to 30 days of recorded activity.</p>
+            <p class="wrapped-lead">Highlights from the past month.</p>
           </div>
           <div v-if="activity === null" class="wrapped-panel" role="status">
             <h2>Recent activity couldn’t load</h2>
@@ -487,7 +481,7 @@
           </div>
           <div v-else-if="!activity" class="wrapped-panel" role="status">Loading recent activity…</div>
           <div v-else-if="!recap.recent.hasHighlights" class="wrapped-panel">
-            <h2>No recent highlights recorded</h2>
+            <h2>No recent highlights yet</h2>
           </div>
           <div v-else class="wrapped-panel">
             <article v-if="bestDrop" class="wrapped-highlight">
@@ -495,7 +489,7 @@
                 <CachedImage :src="`/item-icons/${bestDrop.item_id}.webp`" alt="" width="60" height="60" />
               </div>
               <div>
-                <p class="wrapped-label">Most valuable recorded drop</p>
+                <p class="wrapped-label">Most valuable drop</p>
                 <h2>{{ bestDrop.name }}</h2>
                 <strong>{{ number(bestDrop.value) }} GP</strong>
                 <p class="wrapped-caption">
@@ -511,7 +505,7 @@
                 <CachedImage :src="getBossIcon(topBoss.name) ?? '/ui/216-0.png'" alt="" width="60" height="60" />
               </div>
               <div>
-                <p class="wrapped-label">Most recorded {{ topBoss.type }}s</p>
+                <p class="wrapped-label">Most {{ topBoss.type }}s</p>
                 <h2>{{ topBoss.name }}</h2>
                 <strong>{{ number(topBoss.count) }} {{ topBoss.type }}{{ topBoss.count === 1 ? "" : "s" }}</strong>
               </div>
@@ -538,7 +532,7 @@
             <h1 ref="heading" tabindex="-1">The collection log</h1>
             <template v-if="groupStore.collectionLogsLoaded">
               <strong class="wrapped-total">{{ number(recap.collection.unique) }}</strong>
-              <p class="wrapped-lead">unique lifetime items in your latest collection log sync</p>
+              <p class="wrapped-lead">unique items your group has ever logged</p>
             </template>
           </div>
           <div v-if="groupStore.collectionLogsError" class="wrapped-panel" role="alert">

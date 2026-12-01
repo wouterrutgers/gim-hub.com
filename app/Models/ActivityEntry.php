@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ActivityEntry extends Model
 {
+    public const int DETAIL_RETENTION_DAYS = 30;
+
     protected $guarded = [];
 
     protected $dateFormat = 'Y-m-d H:i:s.v';

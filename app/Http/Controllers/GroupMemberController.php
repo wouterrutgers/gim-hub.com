@@ -182,7 +182,6 @@ class GroupMemberController extends Controller
                 return response()->json(['error' => 'Player is not a member of this group'], 401);
             }
 
-            $member->update(['last_online_at' => now()->toDateTimeString()]);
             MemberUpdates::apply($member, $validated);
 
             return response()->json(null);

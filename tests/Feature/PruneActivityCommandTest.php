@@ -85,3 +85,33 @@ it('preserves weekly totals and milestones per player and subject through the ac
     expect($cards->where('type', '=', 'loot')->where('data.source', '=', 'Abyssal Sire')->sole()['data'])->toBe(['item_id' => 4151, 'quantity' => 3, 'value' => 5_700_000, 'source' => 'Abyssal Sire', 'new_collection_item' => true]);
     expect($cards->where('type', '=', 'collection')->sole()['data']['quantity'])->toBe(3);
 });
+
+it('archives activities by the year of their last occurrence', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-31 23:58:00 UTC'));
+    $group = $this->createSnapshotGroup();
+    $member = $this->createCompleteSnapshotMember($group);
+    $post = fn (array $updates) => $this->withHeader('Authorization', $group->hash)
+        ->postJson("/api/group/{$group->name}/update-group-member", ['name' => $member->name, 'activity_updates' => $updates])
+        ->assertSuccessful();
+
+    $boss = $this->activityUpdate('boss', ['boss' => 'Vorkath', 'count_type' => 'kill', 'count' => 3, 'total_count' => 103]);
+    $drop = $this->activityUpdate('loot', ['item_id' => 4151, 'quantity' => 1, 'value' => 100, 'source' => 'Abyssal Sire', 'new_collection_item' => false]);
+    $post([$boss, $drop]);
+
+    $this->travelTo(now()->addMinutes(4));
+    $january = now()->getTimestampMs();
+    $januaryBoss = [...$boss, 'revision' => 2, 'occurred_at' => $january, 'data' => [...$boss['data'], 'count' => 5, 'total_count' => 105]];
+    $post([$januaryBoss, $this->activityUpdate('loot', $drop['data'])]);
+
+    $url = "/api/group/{$group->name}/activity/player/{$member->id}?timezone=UTC";
+    $this->travelTo(now()->addDays(40));
+    $this->artisan('activity:prune')->assertSuccessful();
+    $response = $this->getJson($url)->assertSuccessful()->assertJsonCount(1, 'periods')
+        ->assertJsonCount(3, 'periods.0.entries')
+        ->assertJsonPath('periods.0.started_at', CarbonImmutable::parse('2026-12-28 00:00:00 UTC')->getTimestampMs());
+    $entries = collect($response->json('periods.0.entries'));
+
+    expect($entries->sole('type', 'boss'))->toMatchArray(['occurred_at' => $january, 'data' => $januaryBoss['data']]);
+    expect($entries->where('type', 'collection')->pluck('data.quantity', 'occurred_at')->all())
+        ->toEqual([$drop['occurred_at'] => 1, $january => 1]);
+});

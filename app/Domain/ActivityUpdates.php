@@ -5,6 +5,7 @@ namespace App\Domain;
 use App\Models\ActivityEntry;
 use App\Models\ActivityReceipt;
 use App\Models\Member;
+use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 class ActivityUpdates
@@ -92,10 +93,13 @@ class ActivityUpdates
         return $rules;
     }
 
-    public static function apply(Member $member, array $updates): void
+    public static function apply(Member $member, array $updates, CarbonImmutable $receivedAt): void
     {
+        $cutoff = $receivedAt->subDays(ActivityEntry::DETAIL_RETENTION_DAYS)->getTimestampMs();
+        $loot = [];
+
         foreach ($updates as $update) {
-            if ($update['occurred_at'] < now()->subDays(30)->getTimestampMs()) {
+            if ($update['occurred_at'] < $cutoff) {
                 continue;
             }
 
@@ -106,12 +110,19 @@ class ActivityUpdates
             }
 
             if ($update['type'] === 'loot') {
+                $identifier = strtolower($update['id']);
+
+                if (! isset($loot[$identifier]) || $loot[$identifier]['revision'] < $update['revision']) {
+                    $loot[$identifier] = $update;
+                }
                 static::loot($member, $update);
 
                 continue;
             }
             static::store($member, $update);
         }
+
+        MemberActivityStats::record($member, $receivedAt, $loot);
     }
 
     protected static function store(Member $member, array $update, string $subject = ''): void
@@ -160,11 +171,12 @@ class ActivityUpdates
         if (! CollectionLogUpdates::contains($update['data']['item_id'])) {
             return;
         }
+        $yearStart = CarbonImmutable::createFromTimestampMs($update['occurred_at'], 'UTC')->startOfYear()->getTimestampMs();
         $entry = ActivityEntry::where('member_id', '=', $member->id)
             ->where('type', '=', 'collection')
             ->where('is_weekly', '=', false)
             ->where('data->item_id', '=', $update['data']['item_id'])
-            ->where('occurred_at', '>=', $update['occurred_at'] - 15 * 60 * 1000)
+            ->where('occurred_at', '>=', max($yearStart, $update['occurred_at'] - 15 * 60 * 1000))
             ->where('occurred_at', '<=', $update['occurred_at'])
             ->orderByDesc('occurred_at')->first();
 

@@ -5,11 +5,15 @@ namespace App\Domain;
 use App\Models\Group;
 use App\Models\Member;
 use App\Models\StorageChange;
+use Carbon\CarbonImmutable;
 
 class MemberUpdates
 {
     public static function apply(Member $member, array $data): void
     {
+        $receivedAt = CarbonImmutable::now('UTC');
+        $member->update(['last_online_at' => $receivedAt->toDateTimeString()]);
+
         if (isset($data['shared_bank'])) {
             static::recordSharedStorage($member, $data['shared_bank']);
         }
@@ -20,9 +24,7 @@ class MemberUpdates
             CollectionLogUpdates::apply($member, $data['collection_log_updates']);
         }
 
-        if (! empty($data['activity_updates'])) {
-            ActivityUpdates::apply($member, $data['activity_updates']);
-        }
+        ActivityUpdates::apply($member, $data['activity_updates'] ?? [], $receivedAt);
     }
 
     protected static function recordSharedStorage(Member $member, array $items): void

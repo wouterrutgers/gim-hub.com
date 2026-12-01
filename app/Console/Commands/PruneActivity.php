@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\ActivityEntry;
 use App\Models\ActivityReceipt;
 use App\Models\Member;
+use App\Models\MemberLootDrop;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
@@ -19,47 +20,60 @@ class PruneActivity extends Command
 
     public function handle(): int
     {
-        $cutoff = CarbonImmutable::now()->subDays(30)->startOfWeek(CarbonInterface::MONDAY)->getTimestampMs();
+        $retentionStart = CarbonImmutable::now('UTC')->subDays(ActivityEntry::DETAIL_RETENTION_DAYS);
+        $cutoff = $retentionStart->startOfWeek(CarbonInterface::MONDAY)->getTimestampMs();
+        $oldestLootDay = $retentionStart->toDateString();
+        $members = ActivityEntry::select('member_id')->where('is_weekly', '=', false)->where('occurred_at', '<', $cutoff)
+            ->unionAll(MemberLootDrop::select('member_id')->where('day', '<', $oldestLootDay));
 
-        Member::whereIn('id', ActivityEntry::select('member_id')->where('is_weekly', '=', value: false)->where('occurred_at', '<', $cutoff))
-            ->eachById(function (Member $member) use ($cutoff): void {
-                DB::transaction(function () use ($member, $cutoff): void {
+        Member::whereIn('id', $members)
+            ->eachById(function (Member $member) use ($cutoff, $oldestLootDay): void {
+                DB::transaction(function () use ($member, $cutoff, $oldestLootDay): void {
                     Member::whereKey($member->id)->lockForUpdate()->firstOrFail();
-                    $entries = ActivityEntry::where('member_id', '=', $member->id)
-                        ->where('is_weekly', '=', value: false)->where('occurred_at', '<', $cutoff)
-                        ->orderBy('occurred_at')->orderBy('id')->get();
-
-                    foreach ($entries->groupBy(fn (ActivityEntry $entry): string => $this->bucket($entry)) as $activities) {
-                        $first = $activities->first();
-                        $data = $first->data;
-
-                        foreach ($activities->skip(1) as $entry) {
-                            $data = $this->combine($first->type, $data, $entry->data);
-                        }
-
-                        ActivityEntry::create([
-                            'group_id' => $member->group_id,
-                            'member_id' => $member->id,
-                            'source_id' => Str::uuid()->toString(), 'revision' => 1, 'type' => $first->type,
-                            'started_at' => CarbonImmutable::createFromTimestampMs($first->occurred_at)->startOfWeek(CarbonInterface::MONDAY)->getTimestampMs(),
-                            'occurred_at' => $activities->max('occurred_at'),
-                            'is_weekly' => true, 'data' => $data,
-                        ]);
-                    }
-
-                    ActivityEntry::whereIn('id', $entries->modelKeys())->delete();
+                    $this->archiveWeeklyActivity($member, $cutoff);
+                    MemberLootDrop::where('member_id', '=', $member->id)->where('day', '<', $oldestLootDay)->delete();
                 });
             });
 
-        ActivityReceipt::where('created_at', '<', now()->subDays(30))->delete();
+        ActivityReceipt::where('created_at', '<', $retentionStart)->delete();
 
         return static::SUCCESS;
     }
 
+    protected function archiveWeeklyActivity(Member $member, int $cutoff): void
+    {
+        $entries = ActivityEntry::where('member_id', '=', $member->id)
+            ->where('is_weekly', '=', value: false)->where('occurred_at', '<', $cutoff)
+            ->orderBy('occurred_at')->orderBy('id')->get();
+
+        foreach ($entries->groupBy($this->bucket(...)) as $activities) {
+            $first = $activities->first();
+            $data = $first->data;
+
+            foreach ($activities->skip(1) as $entry) {
+                $data = $this->combine($first->type, $data, $entry->data);
+            }
+
+            ActivityEntry::create([
+                'group_id' => $member->group_id,
+                'member_id' => $member->id,
+                'source_id' => Str::uuid()->toString(), 'revision' => 1, 'type' => $first->type,
+                'started_at' => CarbonImmutable::createFromTimestampMs($first->occurred_at)->startOfWeek(CarbonInterface::MONDAY)->getTimestampMs(),
+                'occurred_at' => $activities->max('occurred_at'),
+                'is_weekly' => true, 'data' => $data,
+            ]);
+        }
+
+        ActivityEntry::whereIn('id', $entries->modelKeys())->delete();
+    }
+
     protected function bucket(ActivityEntry $entry): string
     {
+        $occurredAt = CarbonImmutable::createFromTimestampMs($entry->occurred_at, 'UTC');
+
         return json_encode([
-            CarbonImmutable::createFromTimestampMs($entry->occurred_at)->startOfWeek(CarbonInterface::MONDAY)->getTimestampMs(),
+            $occurredAt->year,
+            $occurredAt->startOfWeek(CarbonInterface::MONDAY)->getTimestampMs(),
             $entry->type,
             match ($entry->type) {
                 'xp' => '',

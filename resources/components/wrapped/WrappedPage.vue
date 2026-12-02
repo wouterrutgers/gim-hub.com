@@ -5,6 +5,7 @@
   import { useGameDataStore } from "../../stores/game-data";
   import { useImageStore } from "../../stores/images";
   import { getBossIcon } from "../../game/boss-icons";
+  import { composeItemIconHref } from "../../game/items";
   import { playerIconPath } from "../../game/member-colors";
   import { skillIcons } from "../../game/skill";
   import CachedImage from "../cached-image/CachedImage.vue";
@@ -105,6 +106,10 @@
 
   function itemName(identifier) {
     return gameDataStore.gameData.items.get(identifier)?.name ?? `Item ${identifier}`;
+  }
+
+  function itemIcon(identifier, quantity) {
+    return composeItemIconHref({ itemID: identifier, quantity }, gameDataStore.gameData.items.get(identifier));
   }
 
   function percent(value, total) {
@@ -554,12 +559,7 @@
                 :key="identifier"
                 :title="itemName(identifier)"
               >
-                <CachedImage
-                  :src="`/item-icons/${identifier}.webp`"
-                  :alt="itemName(identifier)"
-                  width="40"
-                  height="40"
-                />
+                <CachedImage :src="itemIcon(identifier, quantity)" :alt="itemName(identifier)" width="40" height="40" />
                 <span>{{ number(quantity) }}</span>
               </li>
             </ul>

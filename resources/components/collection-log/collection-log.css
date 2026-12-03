@@ -228,6 +228,12 @@
   color: var(--yellow);
 }
 
+.collection-log-page-top [data-tooltip] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
 .collection-log-page-completion-quantity-loading {
   color: var(--white);
   opacity: 0.4;

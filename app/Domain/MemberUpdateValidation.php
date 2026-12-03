@@ -3,6 +3,7 @@
 namespace App\Domain;
 
 use Closure;
+use Illuminate\Validation\Rule;
 
 class MemberUpdateValidation
 {
@@ -100,9 +101,36 @@ class MemberUpdateValidation
             'quiver' => ['bail', 'nullable', 'array', 'list', ['size', 2], $integerList()],
             'diary_vars' => ['bail', 'nullable', 'array', 'list', ['max', 62], $integerList(minimum: -2147483648, maximum: 2147483647)],
             'collection_log_updates' => ['sometimes', 'array', 'list'],
+            'collection_log_stats' => ['sometimes', 'array', 'list', ['max', 100]],
+            'collection_log_stats.*' => ['required', ['array', 'key', 'value']],
+            'collection_log_stats.*.key' => ['required', 'string', 'distinct'],
+            'collection_log_stats.*.value' => ['required', 'integer', ['between', 0, 2147483647]],
             'interacting' => ['nullable'],
             'timezone' => ['nullable', 'string', ['timezone', 'all_with_bc']],
         ];
+
+        if (is_array($input['collection_log_stats'] ?? null)) {
+            $mappings = json_decode(file_get_contents(resource_path('components/collection-log/extra-mappings.json')), true, flags: JSON_THROW_ON_ERROR);
+            $keys = [];
+
+            foreach ($mappings as $source) {
+                foreach ($source as $page => $labels) {
+                    foreach ($labels as $label) {
+                        $keys[] = strtolower("{$page}|{$label}");
+                    }
+                }
+            }
+
+            $rules['collection_log_stats.*.key'][] = Rule::in($keys);
+
+            foreach ($input['collection_log_stats'] as $index => $stat) {
+                if (! is_array($stat) || ! is_string($stat['key'] ?? null) || ! str_contains($stat['key'], '|personal best')) {
+                    continue;
+                }
+
+                $rules["collection_log_stats.{$index}.value"] = ['required', 'integer', ['between', 1, 2147483647]];
+            }
+        }
 
         if (is_array($input['stash_units'] ?? null)) {
             $identifiers = [];

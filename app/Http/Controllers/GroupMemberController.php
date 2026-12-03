@@ -16,6 +16,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -329,7 +330,13 @@ class GroupMemberController extends Controller
 
         $member = Member::where('group_id', '=', $groupId)
             ->where('name', '=', $validated['name'])
-            ->first();
+            ->firstOrFail();
+
+        $cacheKey = 'hiscores:'.strtolower($member->name);
+
+        if (($hiscores = Cache::get($cacheKey)) !== null) {
+            return response()->json($hiscores);
+        }
 
         try {
             $response = Http::timeout(10)
@@ -348,13 +355,16 @@ class GroupMemberController extends Controller
             ], 404);
         }
 
-        if (! $response->ok()) {
+        if (! $response->ok() || ! is_array($response->json('activities'))) {
             return response()->json([
                 'error' => 'Failed to fetch hiscores',
             ], 502);
         }
 
-        return response()->json($response->collect('activities')->pluck('score', 'name'));
+        $hiscores = $response->collect('activities')->pluck('score', 'name')->all();
+        Cache::put($cacheKey, $hiscores, 600);
+
+        return response()->json($hiscores);
     }
 
     public function amILoggedIn(Request $request): JsonResponse

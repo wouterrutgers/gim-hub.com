@@ -365,6 +365,12 @@ const groupDataSchema = z
       diary_vars: diariesSchema.nullish().transform(function omitNull(value) {
         return value ?? undefined;
       }),
+      collection_log_stats: z
+        .array(z.object({ key: z.string(), value: z.number().int().nonnegative() }))
+        .nullish()
+        .transform(function mapCollectionStats(stats) {
+          return stats == null ? undefined : new Map(stats.map(({ key, value }) => [key, value]));
+        }),
       combat_achievements: z
         .array(z.uint32())
         .nullish()
@@ -403,6 +409,7 @@ function mapMember({
   essence_pouches,
   diary_vars,
   combat_achievements,
+  collection_log_stats,
   color_hue_degrees,
   tackle_box,
   tool_leprechaun,
@@ -455,6 +462,7 @@ function mapMember({
     essencePouches: essence_pouches,
     diaries: diary_vars,
     combatAchievements: combat_achievements,
+    collectionLogStats: collection_log_stats,
     colorHueDegrees: color_hue_degrees,
     tackleBox: tackle_box,
     toolLeprechaun: tool_leprechaun,

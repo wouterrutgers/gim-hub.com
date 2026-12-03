@@ -120,6 +120,29 @@ class MemberUpdates
             $properties[$key] = array_values($units);
         }
 
+        if (isset($properties['collection_log_stats'])) {
+            $stats = array_column($current['collection_log_stats']->value ?? [], 'value', 'key');
+
+            foreach ($properties['collection_log_stats'] as $stat) {
+                $key = $stat['key'];
+                $value = (int) $stat['value'];
+
+                if (isset($stats[$key])) {
+                    $value = str_contains($key, '|personal best')
+                        ? min($stats[$key], $value)
+                        : max($stats[$key], $value);
+                }
+
+                $stats[$key] = $value;
+            }
+
+            $properties['collection_log_stats'] = [];
+
+            foreach ($stats as $key => $value) {
+                $properties['collection_log_stats'][] = ['key' => $key, 'value' => $value];
+            }
+        }
+
         foreach (Member::PARTIAL_PROPERTY_KEYS as $key => $partialKey) {
             if (! isset($data[$partialKey]) || isset($properties[$key])) {
                 continue;

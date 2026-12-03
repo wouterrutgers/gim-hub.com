@@ -1,18 +1,8 @@
 import * as z from "zod/v4";
 
-const hiscoresSchema = z
-  .record(
-    z.string(),
-    z.coerce
-      .number()
-      .int()
-      .transform(function normalizeKillCount(killCount) {
-        return Number.isFinite(killCount) && killCount > 0 ? killCount : 0;
-      }),
-  )
-  .transform(function mapHiscores(hiscores) {
-    return new Map(Object.entries(hiscores));
-  });
+const hiscoresSchema = z.record(z.string(), z.coerce.number().int()).transform(function mapHiscores(hiscores) {
+  return new Map(Object.entries(hiscores).filter(([, score]) => score >= 0));
+});
 
 export async function fetchMemberHiscores({ baseURL, credentials, memberName }) {
   const url = `${baseURL}/group/${credentials.name}/hiscores?name=${encodeURIComponent(memberName)}`;

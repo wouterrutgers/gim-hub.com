@@ -340,6 +340,19 @@
         </section>
       </template>
 
+      <template v-else-if="tooltip?.type === 'collection-log-stat'">
+        <strong>{{ tooltip.name }}</strong>
+        <dl class="tooltip-collection-log-stats">
+          <template v-for="member in tooltip.memberQuantities" :key="member.name">
+            <dt>
+              <PlayerIcon :name="member.name" />
+              <span>{{ member.name }}</span>
+            </dt>
+            <dd>{{ member.quantity }}</dd>
+          </template>
+        </dl>
+      </template>
+
       <template v-else-if="tooltip?.type === 'collection-log-item'">
         {{ tooltip.name }}
         <template v-for="member in tooltip.memberQuantities" :key="member.name">

@@ -14,6 +14,8 @@
     wantedSeasonalLabel,
   } from "../../game/wanted-items";
   import CachedImage from "../cached-image/CachedImage.vue";
+  import SearchElement from "../search-element/SearchElement.vue";
+  import WantedSection from "./WantedSection.vue";
   import WantedMaterials from "./WantedMaterials.vue";
   import WantedOrderControls from "./WantedOrderControls.vue";
   import "./wanted-list.css";
@@ -26,6 +28,9 @@
   const gameDataStore = useGameDataStore();
   const groupStore = useGroupStore();
   const goals = ref([]);
+  const categories = ref([]);
+  const collapsed = ref(new Set());
+  const listSearch = ref("");
   const goalsLoaded = ref(false);
   const reloadCount = ref(0);
   const loadError = ref(false);
@@ -38,16 +43,19 @@
   const quantity = ref(1);
   const categoryChoice = ref(null);
   const newCategoryName = ref("");
+  const newCategoryParentId = ref(null);
   const beforeItemId = ref(null);
-  const renamingCategory = ref(null);
-  const renamedCategoryName = ref("");
-  const renameError = ref("");
+  const categoryEditor = ref(null);
+  const categoryName = ref("");
+  const categoryParentId = ref(null);
+  const categoryError = ref("");
   const reordering = ref(false);
   const reorderError = ref("");
   const listStatus = ref("");
   const list = ref();
   const heading = ref();
   const addButton = ref();
+  const addCategoryButton = ref();
   const reorderButton = ref();
   const searchInput = ref();
   const quantityInput = ref();
@@ -59,7 +67,7 @@
   let editorSource;
   let writeVersion = 0;
 
-  const editorOpen = computed(() => editing.value || renamingCategory.value !== null);
+  const editorOpen = computed(() => editing.value || categoryEditor.value !== null);
   const catalogue = computed(function itemCatalogue() {
     return gameDataStore.gameData.items ?? fallbackCatalogue.value;
   });
@@ -106,11 +114,11 @@
     const categories = new Map();
 
     for (const goal of goals.value) {
-      if (!categories.has(goal.category)) {
-        categories.set(goal.category, []);
+      if (!categories.has(goal.category_id)) {
+        categories.set(goal.category_id, []);
       }
 
-      categories.get(goal.category).push({
+      categories.get(goal.category_id).push({
         ...goal,
         name: itemName(goal.item_id),
         ...(countsAvailable.value ? wantedItemProgress(groupStore.items, goal) : {}),
@@ -127,39 +135,67 @@
 
     return categories;
   });
-  const categoryPositions = computed(function indexCategoryPositions() {
-    return new Map(
-      [...goalsByCategory.value]
-        .filter(([category]) => category)
-        .map(([category, [goal]]) => [category, goal.category_position]),
-    );
+  const categoriesById = computed(() => new Map(categories.value.map((category) => [category.id, category])));
+  const categoriesByParent = computed(function groupCategories() {
+    const byParent = new Map();
+
+    for (const category of categories.value) {
+      if (!byParent.has(category.parent_id)) {
+        byParent.set(category.parent_id, []);
+      }
+
+      byParent.get(category.parent_id).push(category);
+    }
+
+    for (const siblings of byParent.values()) {
+      siblings.sort((left, right) => left.position - right.position || left.id - right.id);
+    }
+
+    return byParent;
   });
-  const categories = computed(function orderedCategories() {
-    return [...categoryPositions.value.keys()].sort(function compareCategories(left, right) {
-      return (
-        (categoryPositions.value.get(left) ?? Number.MAX_SAFE_INTEGER) -
-          (categoryPositions.value.get(right) ?? Number.MAX_SAFE_INTEGER) || left.localeCompare(right)
-      );
-    });
-  });
+
+  function siblings(parentId) {
+    return categoriesByParent.value.get(parentId) ?? [];
+  }
+
+  const rootCategories = computed(() => siblings(null));
+  const orderedCategories = computed(() =>
+    rootCategories.value.flatMap((category) => [category, ...siblings(category.id)]),
+  );
   const canReorder = computed(
     () =>
-      categories.value.length > 1 ||
-      categories.value.some((category) => goalsByCategory.value.get(category).length > 1),
+      [...categoriesByParent.value.values()].some((entries) => entries.length > 1) ||
+      categories.value.some((category) => (goalsByCategory.value.get(category.id)?.length ?? 0) > 1),
   );
-  const sections = computed(function goalSections() {
-    const namedSections = categories.value.map(function categorySection(category, index) {
-      const rows = goalsByCategory.value.get(category);
 
-      return {
-        key: `category:${category}`,
-        title: category,
-        ranked: true,
-        index,
-        rows,
-        completed: rows.filter((row) => row.needed === 0).length,
-      };
-    });
+  function categoryLabel(category) {
+    const parent = categoriesById.value.get(category.parent_id);
+
+    return parent ? `${parent.name} / ${category.name}` : category.name;
+  }
+
+  function categorySection(category, index, entries) {
+    const rows = goalsByCategory.value.get(category.id) ?? [];
+    const children = siblings(category.id).map(categorySection);
+
+    return {
+      key: `category:${category.id}`,
+      id: category.id,
+      parentId: category.parent_id,
+      title: category.name,
+      ranked: true,
+      index,
+      siblingCount: entries.length,
+      rows,
+      children,
+      total: rows.length + children.reduce((total, child) => total + child.total, 0),
+      completed:
+        rows.filter((row) => row.needed === 0).length + children.reduce((total, child) => total + child.completed, 0),
+    };
+  }
+
+  const sections = computed(function goalSections() {
+    const namedSections = rootCategories.value.map(categorySection);
     const ungrouped = goalsByCategory.value.get(undefined) ?? [];
     const otherSections = countsAvailable.value
       ? [
@@ -170,7 +206,67 @@
 
     return [...namedSections, ...otherSections.filter(({ rows }) => rows.length)];
   });
-  const hasMissingGoals = computed(() => sections.value.some(({ rows }) => rows.some((goal) => goal.needed > 0)));
+  const filterQuery = computed(() => (reordering.value ? "" : listSearch.value.trim().toLowerCase()));
+  const visibleSections = computed(function filterSections() {
+    const query = filterQuery.value;
+
+    if (!query) {
+      return sections.value;
+    }
+
+    function filterSection(section, parentMatches = false) {
+      const groupMatches = parentMatches || (section.ranked && section.title.toLowerCase().includes(query));
+      const rows = groupMatches
+        ? section.rows
+        : section.rows.filter((goal) => goal.name.toLowerCase().includes(query) || String(goal.item_id) === query);
+      const children = (section.children ?? []).map((child) => filterSection(child, groupMatches)).filter(Boolean);
+
+      if (groupMatches || rows.length || children.length) {
+        return { ...section, rows, children };
+      }
+
+      return null;
+    }
+
+    return sections.value.map((section) => filterSection(section)).filter(Boolean);
+  });
+  const hasMissingGoals = computed(() =>
+    [...goalsByCategory.value.values()].some((rows) => rows.some((goal) => goal.needed > 0)),
+  );
+
+  function toggleCategory(categoryId) {
+    if (collapsed.value.has(categoryId)) {
+      collapsed.value.delete(categoryId);
+    } else {
+      collapsed.value.add(categoryId);
+    }
+  }
+
+  function revealCategory(categoryId) {
+    const category = categoriesById.value.get(categoryId);
+
+    if (category) {
+      collapsed.value.delete(category.id);
+      collapsed.value.delete(category.parent_id);
+    }
+  }
+
+  function setSnapshot(snapshot) {
+    categories.value = snapshot.categories;
+    goals.value = snapshot.goals;
+  }
+
+  const editedCategory = computed(() => (categoryEditor.value === NEW_CATEGORY ? null : categoryEditor.value));
+  const categoryHasChildren = computed(() => editedCategory.value && siblings(editedCategory.value.id).length > 0);
+  const categoryIsEmpty = computed(
+    () =>
+      editedCategory.value && !categoryHasChildren.value && !goalsByCategory.value.get(editedCategory.value.id)?.length,
+  );
+  const availableParents = computed(() =>
+    categoryHasChildren.value
+      ? []
+      : rootCategories.value.filter((category) => category.id !== editedCategory.value?.id),
+  );
 
   watch(
     goals,
@@ -273,14 +369,14 @@
   });
   const editedGoal = computed(() => goalsByItem.value.get(selectedItemId.value));
   const editedTarget = computed(() => editedGoal.value?.target_quantity);
-  const chosenCategory = computed(function resolveCategoryName() {
+  const chosenCategory = computed(function resolveCategory() {
     if (categoryChoice.value !== NEW_CATEGORY) {
       return categoryChoice.value;
     }
 
-    const name = newCategoryName.value.trim();
+    const name = newCategoryName.value.trim().toLowerCase();
 
-    return categories.value.find((category) => category.toLowerCase() === name.toLowerCase()) ?? name;
+    return siblings(newCategoryParentId.value).find((category) => category.name.toLowerCase() === name)?.id ?? null;
   });
   const priorityOptions = computed(function destinationGoals() {
     return (goalsByCategory.value.get(chosenCategory.value) ?? []).filter(
@@ -289,19 +385,20 @@
   });
 
   function nextInCategory(goal) {
-    if (!goal?.category) {
+    if (!goal?.category_id) {
       return null;
     }
 
-    const rows = goalsByCategory.value.get(goal.category);
+    const rows = goalsByCategory.value.get(goal.category_id);
     const index = rows.findIndex(({ item_id }) => item_id === goal.item_id);
 
     return rows[index + 1]?.item_id ?? null;
   }
 
   function resetPlacement() {
-    categoryChoice.value = editedGoal.value?.category ?? null;
+    categoryChoice.value = editedGoal.value?.category_id ?? null;
     newCategoryName.value = "";
+    newCategoryParentId.value = null;
     beforeItemId.value = nextInCategory(editedGoal.value);
   }
   const selectedUnavailable = computed(function isUnavailable() {
@@ -332,45 +429,46 @@
     return list.value.querySelector(`[data-edit-goal="${itemId}"]`);
   }
 
-  async function openCategoryRename(category) {
-    renamingCategory.value = category;
-    renamedCategoryName.value = category;
-    renameError.value = "";
+  async function openCategoryEditor(categoryId = null) {
+    const category = categoriesById.value.get(categoryId);
+
+    if (categoryId === null) {
+      listSearch.value = "";
+    }
+
+    categoryEditor.value = category ? { ...category } : NEW_CATEGORY;
+    categoryName.value = category?.name ?? "";
+    categoryParentId.value = category?.parent_id ?? null;
+    categoryError.value = "";
     listStatus.value = "";
     await nextTick();
 
-    const input = list.value.querySelector("#wanted-rename-group");
+    const input = list.value.querySelector("#wanted-group-name");
     input.focus();
     input.select();
   }
 
-  async function closeCategoryRename(category = renamingCategory.value) {
-    renamingCategory.value = null;
-    renameError.value = "";
+  async function closeCategoryEditor(categoryId = editedCategory.value?.id) {
+    categoryEditor.value = null;
+    categoryError.value = "";
     await nextTick();
 
     if (props.active) {
-      const button = list.value.querySelector(`[data-rename-category="${CSS.escape(category)}"]`);
-      (button ?? heading.value).focus();
+      const button = list.value.querySelector(`[data-edit-category="${categoryId}"]`);
+      (button ?? addCategoryButton.value ?? heading.value).focus();
     }
   }
 
-  async function saveCategoryName() {
+  async function saveCategory(remove = false) {
     if (saving.value || !props.active) {
       return;
     }
 
-    const category = renamingCategory.value;
-    const name = renamedCategoryName.value.trim();
+    const category = editedCategory.value;
+    const name = categoryName.value.trim();
 
-    if (!name) {
-      renameError.value = "Enter a group name.";
-
-      return;
-    }
-
-    if (category === name) {
-      await closeCategoryRename();
+    if (!remove && !name) {
+      categoryError.value = "Enter a group name.";
 
       return;
     }
@@ -378,33 +476,49 @@
     const client = apiStore.client;
     saving.value = true;
     writeVersion += 1;
-    renameError.value = "";
+    categoryError.value = "";
 
     try {
-      const result = await client.renameWantedCategory(category, name);
+      const result = remove
+        ? await client.removeWantedCategory(category.id)
+        : await client.saveWantedCategory(category?.id ?? null, {
+            name,
+            parent_id: categoryParentId.value,
+            ...(category ? { expected_name: category.name, expected_parent_id: category.parent_id } : {}),
+          });
 
       if (apiStore.client !== client) {
         return;
       }
 
-      goals.value = result.goals;
+      setSnapshot(result);
 
       if (result.error) {
-        if (!goalsByCategory.value.has(category)) {
-          await closeCategoryRename();
+        if (category) {
+          const current = categoriesById.value.get(category.id);
+
+          if (!current) {
+            await closeCategoryEditor();
+          } else {
+            categoryEditor.value = { ...current };
+          }
         }
 
-        renameError.value = result.error;
+        categoryError.value = result.error;
 
         return;
       }
 
-      listStatus.value = `Group renamed to ${name}.`;
-      await closeCategoryRename(name);
+      if (!remove) {
+        revealCategory(result.category_id);
+      }
+
+      listStatus.value = remove ? "Group removed." : `Group ${name} saved.`;
+      await closeCategoryEditor(result.category_id);
     } catch (error) {
       if (apiStore.client === client) {
-        console.error("Could not rename wanted group", error);
-        renameError.value = "Could not rename group. Try again.";
+        console.error("Could not change wanted group", error);
+        categoryError.value = remove ? "Could not remove group. Try again." : "Could not save group. Try again.";
       }
     } finally {
       if (apiStore.client === client) {
@@ -421,17 +535,16 @@
     }
   }
 
-  async function moveEntry(index, direction, button, section) {
+  async function moveEntry(index, direction, button, section, items = false) {
     const destination = index + direction;
-    const previousOrder = section ? section.rows.map((goal) => goal.item_id) : categories.value;
+    const previousOrder = items
+      ? section.rows.map((goal) => goal.item_id)
+      : siblings(section.parentId).map((category) => category.id);
 
     if (saving.value || destination < 0 || destination >= previousOrder.length) {
       return;
     }
 
-    const expectedOrder = section
-      ? previousOrder
-      : previousOrder.filter((category) => categoryPositions.value.get(category) !== undefined);
     const order = [...previousOrder];
     [order[index], order[destination]] = [order[destination], order[index]];
     const client = apiStore.client;
@@ -441,18 +554,22 @@
     listStatus.value = "";
 
     try {
-      const result = await client.reorderWanted(order, expectedOrder, section?.title);
+      const result = await client.reorderWanted(
+        order,
+        previousOrder,
+        items ? { category_id: section.id } : { parent_id: section.parentId },
+      );
 
       if (apiStore.client !== client) {
         return;
       }
 
-      goals.value = result.goals;
+      setSnapshot(result);
       reorderError.value = result.error ?? "";
 
       if (!result.error) {
-        const label = section ? section.rows[index].name : order[destination];
-        const scope = section ? ` in ${section.title}` : "";
+        const label = items ? section.rows[index].name : section.title;
+        const scope = items ? ` in ${section.title}` : "";
         listStatus.value = `${label} moved to position ${destination + 1} of ${order.length}${scope}.`;
       }
     } catch (error) {
@@ -474,7 +591,7 @@
       if (reorderError.value) {
         reorderButton.value.focus();
       } else if (document.activeElement === document.body) {
-        button.focus();
+        (button.isConnected ? button : reorderButton.value).focus();
       } else if (document.activeElement === button) {
         button.scrollIntoView({ block: "nearest" });
       }
@@ -483,6 +600,11 @@
 
   async function openEditor(itemId) {
     editorSource = itemId;
+
+    if (itemId === undefined) {
+      listSearch.value = "";
+    }
+
     search.value = "";
     listStatus.value = "";
     editing.value = true;
@@ -531,11 +653,6 @@
     }
   }
 
-  function replaceGoal(itemId, replacement) {
-    const remaining = goals.value.filter((goal) => goal.item_id !== itemId);
-    goals.value = replacement && replacement.target_quantity !== null ? [...remaining, replacement] : remaining;
-  }
-
   async function submitGoal(remove = false) {
     const itemId = selectedItemId.value;
 
@@ -555,11 +672,14 @@
 
     const client = apiStore.client;
     const expectedQuantity = editedTarget.value ?? null;
-    const expectedCategory = editedGoal.value?.category ?? null;
+    const expectedCategory = editedGoal.value?.category_id ?? null;
+    const creatingCategory = categoryChoice.value === NEW_CATEGORY && chosenCategory.value === null;
     const placementChanged =
-      chosenCategory.value !== expectedCategory || beforeItemId.value !== nextInCategory(editedGoal.value);
+      creatingCategory ||
+      chosenCategory.value !== expectedCategory ||
+      beforeItemId.value !== nextInCategory(editedGoal.value);
 
-    if (!remove && chosenCategory.value === "") {
+    if (!remove && categoryChoice.value === NEW_CATEGORY && !newCategoryName.value.trim()) {
       saveError.value = "Enter a name for the new group.";
 
       return;
@@ -580,10 +700,13 @@
             ...(placementChanged
               ? {
                   placement: {
-                    category: chosenCategory.value,
+                    category_id: chosenCategory.value,
                     before_item_id: beforeItemId.value,
-                    expected_category: expectedCategory,
+                    expected_category_id: expectedCategory,
                     expected_priority: editedGoal.value?.priority ?? null,
+                    ...(creatingCategory
+                      ? { new_category: { name: newCategoryName.value.trim(), parent_id: newCategoryParentId.value } }
+                      : {}),
                   },
                 }
               : {}),
@@ -593,15 +716,21 @@
         return;
       }
 
-      if (savedGoal?.goals) {
-        goals.value = savedGoal.goals;
-        const category = savedGoal.category;
-        const rank = goalsByCategory.value.get(category).findIndex((goal) => goal.item_id === savedGoal.item_id) + 1;
-        listStatus.value = category
-          ? `${itemName(itemId)} is now priority ${rank} in ${category}.`
-          : `${itemName(itemId)} is now ungrouped.`;
+      if (remove) {
+        goals.value = goals.value.filter((goal) => goal.item_id !== itemId);
       } else {
-        replaceGoal(savedGoal?.item_id ?? itemId, savedGoal);
+        setSnapshot(savedGoal);
+        revealCategory(savedGoal.category_id);
+
+        if (placementChanged) {
+          const category = categoriesById.value.get(savedGoal.category_id);
+          const rank =
+            goalsByCategory.value.get(savedGoal.category_id).findIndex((goal) => goal.item_id === savedGoal.item_id) +
+            1;
+          listStatus.value = category
+            ? `${itemName(itemId)} is now priority ${rank} in ${categoryLabel(category)}.`
+            : `${itemName(itemId)} is now ungrouped.`;
+        }
       }
 
       await closeEditor(remove ? undefined : savedGoal.item_id);
@@ -613,19 +742,15 @@
       if (error instanceof WantedItemConflict) {
         const current = error.current;
 
-        if (current.goals) {
-          goals.value = current.goals;
-        } else {
-          replaceGoal(current.item_id, current);
-        }
+        setSnapshot(current);
 
         selectedItemId.value = current.item_id;
         resetPlacement();
-        saveError.value = current.goals
-          ? "A teammate changed the order. Choose a group and position again."
-          : current.target_quantity === null
+        saveError.value =
+          current.error ??
+          (current.target_quantity === null
             ? "A teammate removed this goal. Review your quantity before adding it again."
-            : `A teammate changed the target to ${current.target_quantity.toLocaleString()}. Review your change and try again.`;
+            : `A teammate changed the target to ${current.target_quantity.toLocaleString()}. Review your change and try again.`);
         await nextTick();
 
         if (props.active && document.activeElement === document.body) {
@@ -671,6 +796,9 @@
     function loadGoals([active, client], [, previousClient], onCleanup) {
       if (client !== previousClient) {
         goals.value = [];
+        categories.value = [];
+        collapsed.value = new Set();
+        listSearch.value = "";
         goalsLoaded.value = false;
         saving.value = false;
         listStatus.value = "";
@@ -685,8 +813,8 @@
 
       if (!saving.value) {
         editing.value = false;
-        renamingCategory.value = null;
-        renameError.value = "";
+        categoryEditor.value = null;
+        categoryError.value = "";
         reordering.value = false;
         reorderError.value = "";
       }
@@ -700,14 +828,14 @@
         refreshing = true;
 
         try {
-          const fetchedGoals = await client.fetchWantedItems();
+          const snapshot = await client.fetchWantedItems();
 
           if (cancelled || apiStore.client !== client || version !== writeVersion || editorOpen.value) {
             return;
           }
 
           loadError.value = false;
-          goals.value = fetchedGoals;
+          setSnapshot(snapshot);
           goalsLoaded.value = true;
         } catch (error) {
           if (!cancelled && apiStore.client === client && version === writeVersion) {
@@ -791,6 +919,15 @@
           {{ reordering ? "Done" : "Reorder" }}
         </button>
         <button
+          v-if="!reordering"
+          ref="addCategoryButton"
+          type="button"
+          class="men-button"
+          @click="openCategoryEditor()"
+        >
+          Add group
+        </button>
+        <button
           v-if="catalogue"
           ref="addButton"
           type="button"
@@ -809,10 +946,70 @@
       </p>
       <button type="button" class="men-button" :disabled="editorOpen || reordering" @click="retryGoals">Retry</button>
     </div>
-    <p v-if="renameError && renamingCategory === null" class="validation-error" role="alert">{{ renameError }}</p>
+    <p v-if="categoryError && categoryEditor === null" class="validation-error" role="alert">{{ categoryError }}</p>
     <p v-if="reorderError" class="validation-error" role="alert">{{ reorderError }}</p>
     <p v-if="!goalsLoaded && !loadError" role="status">Loading wanted items…</p>
     <template v-if="goalsLoaded">
+      <SearchElement
+        v-if="(goals.length || categories.length) && !editorOpen && !reordering"
+        id="wanted-list-search"
+        placeholder="Search wanted items…"
+        :value="listSearch"
+        clearable
+        @change="listSearch = $event"
+      />
+      <form
+        v-if="categoryEditor !== null"
+        class="wanted-editor wanted-group-editor rsborder rsbackground"
+        @submit.prevent="saveCategory()"
+        @keydown.esc.prevent="!saving && closeCategoryEditor()"
+      >
+        <h3>{{ editedCategory ? "Edit group" : "Add group" }}</h3>
+        <div class="wanted-editor-fields">
+          <div class="wanted-placement">
+            <label for="wanted-group-name">Group name</label>
+            <input
+              id="wanted-group-name"
+              v-model="categoryName"
+              class="search-element-input"
+              maxlength="40"
+              :readonly="saving"
+              placeholder="e.g. Group content"
+              required
+            />
+          </div>
+          <div class="wanted-placement">
+            <label for="wanted-parent-group">Parent group</label>
+            <span class="select-container">
+              <select id="wanted-parent-group" v-model="categoryParentId" :disabled="saving || categoryHasChildren">
+                <option :value="null">No parent group</option>
+                <option v-for="parent in availableParents" :key="parent.id" :value="parent.id">
+                  {{ parent.name }}
+                </option>
+              </select>
+            </span>
+            <p v-if="categoryHasChildren" class="wanted-note">Move child groups first to change the parent group.</p>
+          </div>
+        </div>
+        <p v-if="categoryError" class="validation-error" role="alert">{{ categoryError }}</p>
+        <div class="wanted-actions">
+          <button
+            v-if="categoryIsEmpty"
+            type="button"
+            class="men-button wanted-group-remove"
+            :aria-disabled="saving"
+            @click="saveCategory(true)"
+          >
+            Remove group
+          </button>
+          <button type="button" class="men-button" :aria-disabled="saving" @click="!saving && closeCategoryEditor()">
+            Cancel
+          </button>
+          <button type="submit" class="men-button button-primary" :aria-disabled="saving">
+            {{ editedCategory ? "Save changes" : "Add group" }}
+          </button>
+        </div>
+      </form>
       <form
         v-if="editing"
         class="wanted-editor rsborder rsbackground"
@@ -900,7 +1097,9 @@
               <span class="select-container">
                 <select id="wanted-category" v-model="categoryChoice" :disabled="saving" @change="beforeItemId = null">
                   <option :value="null">No group</option>
-                  <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+                  <option v-for="category in orderedCategories" :key="category.id" :value="category.id">
+                    {{ categoryLabel(category) }}
+                  </option>
                   <option :value="NEW_CATEGORY">New group…</option>
                 </select>
               </span>
@@ -916,6 +1115,20 @@
                   required
                   @input="beforeItemId = null"
                 />
+                <label for="wanted-new-group-parent">Parent group</label>
+                <span class="select-container">
+                  <select
+                    id="wanted-new-group-parent"
+                    v-model="newCategoryParentId"
+                    :disabled="saving"
+                    @change="beforeItemId = null"
+                  >
+                    <option :value="null">No parent group</option>
+                    <option v-for="parent in rootCategories" :key="parent.id" :value="parent.id">
+                      {{ parent.name }}
+                    </option>
+                  </select>
+                </span>
               </template>
               <template v-if="priorityOptions.length">
                 <label for="wanted-priority">Priority</label>
@@ -973,9 +1186,11 @@
       <p v-if="!catalogue" class="wanted-note">
         {{ groupStore.syncError ? "Item search is unavailable." : "Loading item catalogue…" }}
       </p>
-      <p v-if="!goals.length && !editing" class="wanted-note">Add an item and set how many your group wants to own.</p>
-      <template v-if="goals.length">
-        <p v-if="!countsAvailable" class="wanted-note">
+      <p v-if="!goals.length && !editorOpen" class="wanted-note">
+        Add an item and set how many your group wants to own.
+      </p>
+      <template v-if="goals.length || categories.length">
+        <p v-if="goals.length && !countsAvailable" class="wanted-note">
           {{ groupStore.syncError ? "Synced item counts are temporarily unavailable." : "Loading synced item counts…" }}
         </p>
         <p v-if="loadingRecipes && hasMissingGoals" class="wanted-note" role="status">Loading recipes…</p>
@@ -983,125 +1198,106 @@
           <p role="status">Could not load recipes. If retrying fails, reload the page.</p>
           <button type="button" class="men-button" @click="retryRecipes">Retry recipes</button>
         </div>
-        <section
-          v-for="section in sections"
+        <p v-if="filterQuery && !visibleSections.length" class="wanted-note" role="status">
+          No matching wanted items or groups.
+        </p>
+        <WantedSection
+          v-for="section in visibleSections"
           :key="section.key"
-          class="wanted-section"
-          :class="{ 'wanted-section-ranked': section.ranked }"
+          :section="section"
+          :collapsed="collapsed"
+          :filtering="!!filterQuery"
+          @toggle="toggleCategory"
         >
-          <header class="wanted-section-heading">
-            <h3>{{ section.title }}</h3>
+          <template #actions="{ section }">
             <div v-if="section.ranked" class="wanted-section-actions">
-              <span v-if="countsAvailable" class="wanted-section-progress">
-                {{ section.completed }} of {{ section.rows.length }} complete
+              <span v-if="countsAvailable && section.total" class="wanted-section-progress">
+                {{ section.completed }} of {{ section.total }} complete
               </span>
+              <span v-else-if="!section.total" class="wanted-note">Empty</span>
               <WantedOrderControls
-                v-if="reordering && categories.length > 1"
-                :label="section.title"
+                v-if="reordering && section.siblingCount > 1"
+                :label="categoryLabel(categoriesById.get(section.id))"
                 :index="section.index"
-                :count="categories.length"
+                :count="section.siblingCount"
                 :busy="saving"
-                @move="(direction, button) => moveEntry(section.index, direction, button)"
+                @move="(direction, button) => moveEntry(section.index, direction, button, section)"
               />
               <button
-                v-else-if="!reordering && renamingCategory !== section.title"
+                v-else-if="!reordering"
                 type="button"
                 class="men-button men-button-small"
-                :aria-label="`Rename group ${section.title}`"
-                :data-rename-category="section.title"
+                :aria-label="`Edit group ${categoryLabel(categoriesById.get(section.id))}`"
+                :data-edit-category="section.id"
                 :disabled="editorOpen"
-                @click="openCategoryRename(section.title)"
+                @click="openCategoryEditor(section.id)"
               >
-                Rename
+                Edit
               </button>
             </div>
-            <form
-              v-if="section.ranked && renamingCategory === section.title"
-              class="wanted-rename"
-              @submit.prevent="saveCategoryName"
-              @keydown.esc.prevent="!saving && closeCategoryRename()"
-            >
-              <label for="wanted-rename-group" class="visually-hidden">Group name</label>
-              <input
-                id="wanted-rename-group"
-                v-model="renamedCategoryName"
-                class="search-element-input"
-                maxlength="40"
-                :readonly="saving"
-                required
-              />
-              <button type="submit" class="men-button button-primary" :aria-disabled="saving">Save name</button>
-              <button
-                type="button"
-                class="men-button"
-                :aria-disabled="saving"
-                @click="!saving && closeCategoryRename()"
+          </template>
+          <template #goals="{ section }">
+            <component :is="section.ranked ? 'ol' : 'ul'" class="wanted-goals rsborder rsbackground" role="list">
+              <li
+                v-for="(goal, index) in section.rows"
+                :key="goal.item_id"
+                class="wanted-goal"
+                :data-item-id="goal.item_id"
               >
-                Cancel
-              </button>
-              <p v-if="renameError" class="validation-error" role="alert">{{ renameError }}</p>
-            </form>
-          </header>
-          <component :is="section.ranked ? 'ol' : 'ul'" class="wanted-goals rsborder rsbackground" role="list">
-            <li
-              v-for="(goal, index) in section.rows"
-              :key="goal.item_id"
-              class="wanted-goal"
-              :data-item-id="goal.item_id"
-            >
-              <div class="wanted-goal-row">
-                <CachedImage :src="itemIcon(goal.item_id)" alt="" width="32" height="32" />
-                <div class="wanted-goal-item">
-                  <strong>{{ goal.name }}</strong>
-                  <small v-if="wantedSeasonalLabel(goal.item_id)" class="wanted-search-note">
-                    {{ wantedSeasonalLabel(goal.item_id) }}
-                  </small>
-                  <div class="wanted-note">
-                    <template v-if="goal.owned !== undefined">{{ goal.owned.toLocaleString() }} owned / </template
-                    >{{ goal.target_quantity.toLocaleString() }} wanted
+                <div class="wanted-goal-row">
+                  <CachedImage :src="itemIcon(goal.item_id)" alt="" width="32" height="32" />
+                  <div class="wanted-goal-item">
+                    <strong>{{ goal.name }}</strong>
+                    <small v-if="wantedSeasonalLabel(goal.item_id)" class="wanted-search-note">
+                      {{ wantedSeasonalLabel(goal.item_id) }}
+                    </small>
+                    <div class="wanted-note">
+                      <template v-if="goal.owned !== undefined">{{ goal.owned.toLocaleString() }} owned / </template
+                      >{{ goal.target_quantity.toLocaleString() }} wanted
+                    </div>
                   </div>
+                  <strong v-if="goal.needed" class="wanted-shortfall">{{ goal.needed.toLocaleString() }} needed</strong>
+                  <strong v-else-if="section.ranked && goal.needed === 0" class="wanted-shortfall wanted-complete">
+                    Complete
+                  </strong>
+                  <WantedOrderControls
+                    v-if="reordering && section.ranked && section.rows.length > 1"
+                    class="wanted-goal-action"
+                    :label="goal.name"
+                    :index="index"
+                    :count="section.rows.length"
+                    :busy="saving"
+                    @move="(direction, button) => moveEntry(index, direction, button, section, true)"
+                  />
+                  <button
+                    v-else-if="!reordering"
+                    type="button"
+                    class="men-button men-button-small wanted-edit wanted-goal-action"
+                    :aria-label="`Edit goal for ${goal.name}`"
+                    :data-edit-goal="goal.item_id"
+                    :disabled="editorOpen"
+                    @click="openEditor(goal.item_id)"
+                  >
+                    Edit
+                  </button>
                 </div>
-                <strong v-if="goal.needed" class="wanted-shortfall">{{ goal.needed.toLocaleString() }} needed</strong>
-                <strong v-else-if="section.ranked && goal.needed === 0" class="wanted-shortfall wanted-complete">
-                  Complete
-                </strong>
-                <WantedOrderControls
-                  v-if="reordering && section.ranked && section.rows.length > 1"
-                  class="wanted-goal-action"
-                  :label="goal.name"
-                  :index="index"
-                  :count="section.rows.length"
-                  :busy="saving"
-                  @move="(direction, button) => moveEntry(index, direction, button, section)"
+                <WantedMaterials
+                  v-if="goal.needed && recipeCatalogue"
+                  :item-id="goal.item_id"
+                  :quantity="goal.needed"
+                  :group-items="groupStore.items"
+                  :item-name="itemName"
+                  :item-icon="itemIcon"
+                  :recipes="recipeCatalogue"
+                  :view="materialViews.get(goal.item_id)"
+                  @open-change="materialViews.get(goal.item_id).open = $event"
+                  @choose-method="materialViews.get(goal.item_id).choices.set($event.path, $event.index)"
+                  @toggle-material="toggleMaterial(goal.item_id, $event)"
                 />
-                <button
-                  v-else-if="!reordering"
-                  type="button"
-                  class="men-button men-button-small wanted-edit wanted-goal-action"
-                  :aria-label="`Edit goal for ${goal.name}`"
-                  :data-edit-goal="goal.item_id"
-                  :disabled="editorOpen"
-                  @click="openEditor(goal.item_id)"
-                >
-                  Edit
-                </button>
-              </div>
-              <WantedMaterials
-                v-if="goal.needed && recipeCatalogue"
-                :item-id="goal.item_id"
-                :quantity="goal.needed"
-                :group-items="groupStore.items"
-                :item-name="itemName"
-                :item-icon="itemIcon"
-                :recipes="recipeCatalogue"
-                :view="materialViews.get(goal.item_id)"
-                @open-change="materialViews.get(goal.item_id).open = $event"
-                @choose-method="materialViews.get(goal.item_id).choices.set($event.path, $event.index)"
-                @toggle-material="toggleMaterial(goal.item_id, $event)"
-              />
-            </li>
-          </component>
-        </section>
+              </li>
+            </component>
+          </template>
+        </WantedSection>
       </template>
     </template>
     <p class="visually-hidden" role="status">{{ listStatus }}</p>

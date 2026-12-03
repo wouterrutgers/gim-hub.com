@@ -24,7 +24,7 @@ async function loadGameData() {
   return { items, quests: new Map() };
 }
 
-async function mount({ goals = [], readGroupData, fetchGameData = loadGameData }) {
+async function mount({ goals = [], categories = [], readGroupData, fetchGameData = loadGameData }) {
   const pinia = createTestPinia();
   useApiStore(pinia).client = {
     fetchGameData,
@@ -35,10 +35,10 @@ async function mount({ goals = [], readGroupData, fetchGameData = loadGameData }
       return parseGroupData(readGroupData());
     },
     async fetchWantedItems() {
-      return goals;
+      return { goals, categories };
     },
     async saveWantedItem(goal) {
-      return goal;
+      return { ...goal, goals: [...goals.filter((item) => item.item_id !== goal.item_id), goal], categories };
     },
   };
   useGroupStore(pinia);
@@ -91,7 +91,9 @@ it("adds an unowned item from the catalogue and updates its goal when shared sto
   let groupData = [{ id: 1, name: "Alice", bank: [] }];
   const container = await mount({ readGroupData: () => groupData });
 
-  container.querySelector(".wanted-heading button").click();
+  [...container.querySelectorAll(".wanted-heading button")]
+    .find((button) => button.textContent.trim() === "Add item")
+    .click();
   await nextTick();
   const search = container.querySelector("#wanted-search");
   search.value = "tome of fire";
@@ -131,7 +133,9 @@ it("finds one existing goal and counts all owned Bowfa colours and charge states
     },
   });
 
-  container.querySelector(".wanted-heading button").click();
+  [...container.querySelectorAll(".wanted-heading button")]
+    .find((button) => button.textContent.trim() === "Add item")
+    .click();
   await nextTick();
   const search = container.querySelector("#wanted-search");
   search.value = "bow of faerdhinen";
@@ -359,4 +363,46 @@ it("keeps saved goals editable when the initial sync failed before Wanted opened
   await nextTick();
 
   expect(container.querySelector("#wanted-quantity").value).toBe("5");
+});
+
+it("reveals matches inside collapsed groups and restores the original group view when search is cleared", async function searchGroups() {
+  const container = await mount({
+    categories: [
+      { id: 1, name: "Group content", parent_id: null, position: 1 },
+      { id: 2, name: "Raids", parent_id: 1, position: 1 },
+      { id: 3, name: "Solo content", parent_id: null, position: 2 },
+    ],
+    goals: [
+      { item_id: 11889, target_quantity: 2, category_id: 2, priority: 1 },
+      { item_id: 29801, target_quantity: 5, category_id: 3, priority: 1 },
+    ],
+    readGroupData() {
+      return [{ id: 1, name: "Alice", bank: [11889, 2] }];
+    },
+  });
+
+  const group = container.querySelector('[aria-controls="wanted-group-1"]');
+  group.click();
+  await nextTick();
+  expect(group.getAttribute("aria-expanded")).toBe("false");
+  expect(container.querySelector('[data-item-id="11889"]')).toBeNull();
+
+  const searchInput = container.querySelector("#wanted-list-search input");
+  searchInput.value = "hasta";
+  searchInput.dispatchEvent(new Event("input"));
+  await nextTick();
+  expect(group.getAttribute("aria-expanded")).toBe("true");
+  expect(container.querySelector('[data-item-id="11889"]')).not.toBeNull();
+  expect(container.querySelector('[data-item-id="29801"]')).toBeNull();
+
+  searchInput.value = "Raids";
+  searchInput.dispatchEvent(new Event("input"));
+  await nextTick();
+  expect(container.querySelector('[data-item-id="11889"]')).not.toBeNull();
+
+  container.querySelector("#wanted-list-search button").click();
+  await nextTick();
+  expect(group.getAttribute("aria-expanded")).toBe("false");
+  expect(container.querySelector('[data-item-id="11889"]')).toBeNull();
+  expect(container.querySelector('[data-item-id="29801"]')).not.toBeNull();
 });

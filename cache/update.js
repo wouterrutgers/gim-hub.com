@@ -295,7 +295,7 @@ async function buildItemDataJson() {
 async function publishItemData({ wantedItems, recipes }) {
   await retry(() => fs.copyFileSync("./item_data.json", SITE_PATHS.FILES.itemData));
   fs.writeFileSync(SITE_PATHS.FILES.wantedItems, JSON.stringify(wantedItems, null, 2) + "\n");
-  fs.writeFileSync(SITE_PATHS.FILES.wantedRecipes, JSON.stringify(recipes) + "\n");
+  fs.writeFileSync(SITE_PATHS.FILES.wantedRecipes, JSON.stringify(recipes, null, 2) + "\n");
 }
 
 async function dumpItemImages(allIncludedItemIds) {

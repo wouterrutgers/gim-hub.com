@@ -15,7 +15,8 @@ import { fetchStorageLog } from "./requests/storage-log";
 import {
   fetchWantedItems,
   removeWantedItem,
-  renameWantedCategory,
+  saveWantedCategory,
+  removeWantedCategory,
   reorderWanted,
   saveWantedItem,
 } from "./requests/wanted-items";
@@ -59,12 +60,16 @@ export default class LiveClient {
     return removeWantedItem({ baseURL: this.baseURL, credentials: this.credentials, itemId, expectedQuantity });
   }
 
-  renameWantedCategory(category, name) {
-    return renameWantedCategory({ baseURL: this.baseURL, credentials: this.credentials, category, name });
+  saveWantedCategory(categoryId, changes) {
+    return saveWantedCategory({ baseURL: this.baseURL, credentials: this.credentials, categoryId, changes });
   }
 
-  reorderWanted(order, expectedOrder, category) {
-    return reorderWanted({ baseURL: this.baseURL, credentials: this.credentials, order, expectedOrder, category });
+  removeWantedCategory(categoryId) {
+    return removeWantedCategory({ baseURL: this.baseURL, credentials: this.credentials, categoryId });
+  }
+
+  reorderWanted(order, expectedOrder, scope) {
+    return reorderWanted({ baseURL: this.baseURL, credentials: this.credentials, order, expectedOrder, scope });
   }
 
   fetchSkillData(range) {

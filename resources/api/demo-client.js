@@ -20,12 +20,19 @@ export default class DemoClient {
   gameDataPromise;
   storageLogStartedAt = Date.now();
   wantedItems = new Map([
-    [11889, { item_id: 11889, target_quantity: 5 }],
-    [25862, { item_id: 25862, target_quantity: 1, category: "Raids", priority: 1 }],
-    [26219, { item_id: 26219, target_quantity: 2, category: "Raids", priority: 2 }],
-    [29580, { item_id: 29580, target_quantity: 3, category: "Tormented demons", priority: 1 }],
-    [29801, { item_id: 29801, target_quantity: 5 }],
+    [11889, { item_id: 11889, target_quantity: 5, priority: 2 }],
+    [25862, { item_id: 25862, target_quantity: 1, category_id: 2, priority: 1 }],
+    [26219, { item_id: 26219, target_quantity: 2, category_id: 2, priority: 2 }],
+    [29580, { item_id: 29580, target_quantity: 3, category_id: 4, priority: 1 }],
+    [29801, { item_id: 29801, target_quantity: 5, priority: 1 }],
   ]);
+  wantedCategories = new Map([
+    [1, { id: 1, name: "Group content", parent_id: null, position: 1 }],
+    [2, { id: 2, name: "Raids", parent_id: 1, position: 1 }],
+    [3, { id: 3, name: "Solo content", parent_id: null, position: 2 }],
+    [4, { id: 4, name: "Tormented demons", parent_id: 3, position: 1 }],
+  ]);
+  nextCategoryId = 5;
 
   constructor() {
     populateSkillDataFromRoster(this.state);
@@ -230,7 +237,28 @@ export default class DemoClient {
   }
 
   async fetchWantedItems() {
-    return structuredClone([...this.wantedItems.values()]);
+    return structuredClone({
+      goals: [...this.wantedItems.values()],
+      categories: [...this.wantedCategories.values()],
+    });
+  }
+
+  categoryPosition(parentId) {
+    return (
+      Math.max(
+        0,
+        ...[...this.wantedCategories.values()]
+          .filter((category) => category.parent_id === parentId)
+          .map((category) => category.position),
+      ) + 1
+    );
+  }
+
+  addWantedCategory(name, parentId) {
+    const id = this.nextCategoryId++;
+    this.wantedCategories.set(id, { id, name, parent_id: parentId, position: this.categoryPosition(parentId) });
+
+    return id;
   }
 
   async saveWantedItem({ item_id, target_quantity, placement }) {
@@ -238,67 +266,114 @@ export default class DemoClient {
     const goal = { ...existingGoal, item_id, target_quantity };
 
     if (placement) {
-      delete goal.category;
-      delete goal.category_position;
-      delete goal.priority;
+      delete goal.category_id;
 
-      if (placement.category !== null) {
-        const destination = [...this.wantedItems.values()]
-          .filter((item) => item.category === placement.category && item.item_id !== item_id)
-          .sort((left, right) => left.priority - right.priority);
-        const categoryPosition =
-          destination[0]?.category_position ??
-          (placement.category === existingGoal?.category ? existingGoal.category_position : undefined);
+      const categoryId = placement.new_category
+        ? this.addWantedCategory(placement.new_category.name, placement.new_category.parent_id)
+        : placement.category_id;
 
-        if (categoryPosition !== undefined) {
-          goal.category_position = categoryPosition;
-        }
-
-        const position = destination.findIndex((item) => item.item_id === placement.before_item_id);
-        destination.splice(position === -1 ? destination.length : position, 0, goal);
-        destination.forEach(function setPriority(item, index) {
-          item.category = placement.category;
-          item.priority = index + 1;
-        });
+      if (categoryId !== null) {
+        goal.category_id = categoryId;
       }
+
+      const destination = [...this.wantedItems.values()]
+        .filter((item) => (item.category_id ?? null) === categoryId && item.item_id !== item_id)
+        .sort((left, right) => left.priority - right.priority);
+      const position = destination.findIndex((item) => item.item_id === placement.before_item_id);
+      destination.splice(position === -1 ? destination.length : position, 0, goal);
+      destination.forEach(function setPriority(item, index) {
+        item.priority = index + 1;
+      });
+    } else if (!existingGoal) {
+      goal.priority =
+        Math.max(
+          0,
+          ...[...this.wantedItems.values()]
+            .filter((item) => item.category_id === undefined)
+            .map((item) => item.priority),
+        ) + 1;
     }
 
     this.wantedItems.set(item_id, goal);
 
-    return placement ? { ...goal, goals: await this.fetchWantedItems() } : goal;
+    return { ...goal, ...(await this.fetchWantedItems()) };
   }
 
   async removeWantedItem(itemId) {
     this.wantedItems.delete(itemId);
   }
 
-  async renameWantedCategory(category, name) {
-    const goals = [...this.wantedItems.values()];
-    const nameKey = name.toLowerCase();
+  async saveWantedCategory(categoryId, { name, parent_id }) {
+    const categories = [...this.wantedCategories.values()];
 
-    if (goals.some((goal) => goal.category !== category && goal.category?.toLowerCase() === nameKey)) {
-      return { goals: await this.fetchWantedItems(), error: "A group with this name already exists." };
-    }
+    for (
+      let ancestorId = parent_id;
+      ancestorId !== null;
+      ancestorId = this.wantedCategories.get(ancestorId).parent_id
+    ) {
+      if (!this.wantedCategories.has(ancestorId)) {
+        return { ...(await this.fetchWantedItems()), error: "Choose an existing parent group." };
+      }
 
-    for (const goal of goals.filter((goal) => goal.category === category)) {
-      goal.category = name;
-    }
-
-    return { goals: await this.fetchWantedItems() };
-  }
-
-  async reorderWanted(order, _expectedOrder, category) {
-    const positions = new Map(order.map((category, index) => [category, index + 1]));
-
-    for (const goal of this.wantedItems.values()) {
-      if (category === undefined && positions.has(goal.category)) {
-        goal.category_position = positions.get(goal.category);
-      } else if (goal.category === category && positions.has(goal.item_id)) {
-        goal.priority = positions.get(goal.item_id);
+      if (ancestorId === categoryId) {
+        return {
+          ...(await this.fetchWantedItems()),
+          error: "A group cannot be moved into itself or one of its subgroups.",
+        };
       }
     }
 
-    return { goals: await this.fetchWantedItems() };
+    if (
+      categories.some(
+        (category) =>
+          category.id !== categoryId &&
+          category.parent_id === parent_id &&
+          category.name.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      return { ...(await this.fetchWantedItems()), error: "A group with this name already exists here." };
+    }
+
+    if (categoryId === null) {
+      categoryId = this.addWantedCategory(name, parent_id);
+    } else {
+      const category = this.wantedCategories.get(categoryId);
+
+      if (category.parent_id !== parent_id) {
+        category.position = this.categoryPosition(parent_id);
+      }
+
+      category.name = name;
+      category.parent_id = parent_id;
+    }
+
+    return { ...(await this.fetchWantedItems()), category_id: categoryId };
+  }
+
+  async removeWantedCategory(categoryId) {
+    this.wantedCategories.delete(categoryId);
+
+    return this.fetchWantedItems();
+  }
+
+  async reorderWanted(order, _expectedOrder, { category_id, parent_id }) {
+    const positions = new Map(order.map((id, index) => [id, index + 1]));
+
+    if (category_id === undefined) {
+      for (const category of this.wantedCategories.values()) {
+        if (category.parent_id === parent_id && positions.has(category.id)) {
+          category.position = positions.get(category.id);
+        }
+      }
+    } else {
+      for (const goal of this.wantedItems.values()) {
+        if ((goal.category_id ?? null) === category_id && positions.has(goal.item_id)) {
+          goal.priority = positions.get(goal.item_id);
+        }
+      }
+    }
+
+    return this.fetchWantedItems();
   }
 
   async fetchSkillData(range) {

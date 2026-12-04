@@ -146,7 +146,7 @@ class GroupWantedItemController extends Controller
     public function reorder(): JsonResponse
     {
         $validated = request()->validate([
-            'category_id' => ['sometimes', 'required', ...static::ID_RULES],
+            'category_id' => ['sometimes', 'nullable', ...static::ID_RULES],
             'parent_id' => ['sometimes', 'nullable', ...static::ID_RULES],
             'order' => ['required', 'array', 'list', ['min', 2]],
             'order.*' => ['required', ...static::ID_RULES, ['distinct', 'strict']],
@@ -157,12 +157,13 @@ class GroupWantedItemController extends Controller
 
         return DB::transaction(function () use ($groupId, $validated): JsonResponse {
             $group = Group::query()->lockForUpdate()->findOrFail($groupId);
+            $reorderItems = array_key_exists('category_id', $validated);
             $categoryId = $validated['category_id'] ?? null;
-            $positionColumn = $categoryId === null ? 'position' : 'priority';
-            $idColumn = $categoryId === null ? 'id' : 'item_id';
-            $entries = $categoryId === null
-                ? $group->wantedCategories()->where('parent_id', $validated['parent_id'] ?? null)->orderBy('position')->orderBy('id')->get()
-                : $group->wantedItems()->where('category_id', $categoryId)->orderBy('priority')->orderBy('id')->get();
+            $positionColumn = $reorderItems ? 'priority' : 'position';
+            $idColumn = $reorderItems ? 'item_id' : 'id';
+            $entries = $reorderItems
+                ? $group->wantedItems()->where('category_id', $categoryId)->orderBy('priority')->orderBy('id')->get()
+                : $group->wantedCategories()->where('parent_id', $validated['parent_id'] ?? null)->orderBy('position')->orderBy('id')->get();
             $currentOrder = $entries->pluck($idColumn)->all();
             $order = $validated['order'];
             $entries = $entries->keyBy($idColumn);
@@ -316,6 +317,10 @@ class GroupWantedItemController extends Controller
                     return $this->goalConflict($group, $itemId, $currentQuantity, 'A teammate changed the order. Choose a group and position again.');
                 }
             } else {
+                if (! $goal->exists) {
+                    $goal->priority = $group->wantedItems()->whereNull('category_id')->max('priority') + 1;
+                }
+
                 $goal->save();
             }
 
@@ -335,15 +340,7 @@ class GroupWantedItemController extends Controller
 
     protected function placeGoal(Group $group, GroupWantedItem $goal, ?int $categoryId, ?int $beforeItemId): bool
     {
-        if ($categoryId === null) {
-            $goal->category_id = null;
-            $goal->priority = null;
-            $goal->save();
-
-            return true;
-        }
-
-        if (! $group->wantedCategories()->whereKey($categoryId)->exists()) {
+        if ($categoryId !== null && ! $group->wantedCategories()->whereKey($categoryId)->exists()) {
             return false;
         }
 
@@ -388,7 +385,8 @@ class GroupWantedItemController extends Controller
         return [
             'item_id' => $goal->item_id,
             'target_quantity' => $goal->target_quantity,
-            ...($goal->category_id === null ? [] : ['category_id' => $goal->category_id, 'priority' => $goal->priority]),
+            ...($goal->category_id === null ? [] : ['category_id' => $goal->category_id]),
+            ...($goal->priority === null ? [] : ['priority' => $goal->priority]),
         ];
     }
 }

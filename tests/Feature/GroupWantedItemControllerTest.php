@@ -9,7 +9,7 @@ it('shares one target for equivalent items and lets the group remove it', functi
 
     $this->putJson($url, ['item_id' => 20716, 'target_quantity' => 5, 'expected_quantity' => null], $headers)->assertOk();
     $this->putJson($url, ['item_id' => 20714, 'target_quantity' => 3, 'expected_quantity' => 5], $headers)->assertOk();
-    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [['item_id' => 20714, 'target_quantity' => 3]], 'categories' => []]);
+    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [['item_id' => 20714, 'target_quantity' => 3, 'priority' => 1]], 'categories' => []]);
 
     $this->deleteJson("{$url}/20716", ['expected_quantity' => 3], $headers)->assertNoContent();
     $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [], 'categories' => []]);
@@ -19,7 +19,7 @@ it('keeps previously saved variants editable and gives exact removal its own tar
     $group = $this->createSnapshotGroup();
     $url = "/api/group/{$group->name}/wanted-items";
     $headers = ['Authorization' => $group->hash];
-    $group->wantedItems()->forceCreate(['item_id' => 25376, 'target_quantity' => 2]);
+    $group->wantedItems()->forceCreate(['item_id' => 25376, 'target_quantity' => 2, 'priority' => 1]);
 
     $this->putJson($url, ['item_id' => 11920, 'target_quantity' => 3, 'expected_quantity' => null], $headers)
         ->assertConflict()->assertJsonPath('item_id', 25376);
@@ -27,11 +27,11 @@ it('keeps previously saved variants editable and gives exact removal its own tar
         'item_id' => 25376, 'target_quantity' => 3, 'expected_quantity' => 2, 'exact_item_id' => true,
     ], $headers)->assertOk()->assertJsonPath('item_id', 25376);
 
-    $group->wantedItems()->forceCreate(['item_id' => 11920, 'target_quantity' => 3]);
+    $group->wantedItems()->forceCreate(['item_id' => 11920, 'target_quantity' => 3, 'priority' => 2]);
     $removal = ['expected_quantity' => 3, 'exact_item_id' => true];
     $this->deleteJson("$url/25376", $removal, $headers)->assertNoContent();
     $this->deleteJson("$url/25376", $removal, $headers)->assertNoContent();
-    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [['item_id' => 11920, 'target_quantity' => 3]], 'categories' => []]);
+    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [['item_id' => 11920, 'target_quantity' => 3, 'priority' => 2]], 'categories' => []]);
 });
 
 it('isolates wanted item reads and writes to the authenticated group', function (): void {
@@ -49,7 +49,7 @@ it('isolates wanted item reads and writes to the authenticated group', function 
     $this->putJson($otherUrl, ['item_id' => 11889, 'target_quantity' => 1, 'expected_quantity' => null], $otherHeaders)->assertOk();
     $this->deleteJson("{$otherUrl}/11889", ['expected_quantity' => 1], $otherHeaders)->assertNoContent();
 
-    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [$goal], 'categories' => []]);
+    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [[...$goal, 'priority' => 1]], 'categories' => []]);
 });
 
 it('returns 422 for an unknown item or invalid target quantity without saving a goal', function (): void {
@@ -80,7 +80,7 @@ it('returns a conflict before a stale save or removal can overwrite a teammateâ€
         ->assertConflict()->assertJsonPath('target_quantity', 7);
     $this->deleteJson("{$url}/11889", ['expected_quantity' => 5], $headers)
         ->assertConflict()->assertJsonPath('target_quantity', 7);
-    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [[...$goal, 'target_quantity' => 7]], 'categories' => []]);
+    $this->getJson($url, $headers)->assertOk()->assertExactJson(['goals' => [[...$goal, 'target_quantity' => 7, 'priority' => 1]], 'categories' => []]);
 });
 
 it('saves priority within each wanted item group and rejects stale placement without changing the quantity', function (): void {
@@ -122,7 +122,7 @@ it('saves priority within each wanted item group and rejects stale placement wit
         'placement' => [
             'category_id' => null, 'before_item_id' => null, 'expected_category_id' => $raids, 'expected_priority' => 2,
         ],
-    ], $headers)->assertOk()->assertJsonPath('goals.0', $bow);
+    ], $headers)->assertOk()->assertJsonPath('goals.0', [...$bow, 'priority' => 1]);
 });
 
 it('renames every goal in a wanted group while keeping priorities and other groups intact', function (): void {
@@ -165,13 +165,13 @@ it('shares the wanted group order, rejects stale moves, and keeps the order when
     $fang = ['item_id' => 26219, 'target_quantity' => 2];
     $group->wantedItems()->forceCreate($bow);
     $group->wantedItems()->forceCreate($synapse);
-    $group->wantedItems()->forceCreate($fang);
+    $group->wantedItems()->forceCreate([...$fang, 'priority' => 1]);
     $order = [$yama->id, $raids->id];
     $previous = [$raids->id, $yama->id];
 
     $this->patchJson("$url/categories/order", ['order' => $order, 'expected_order' => $previous], $headers)
         ->assertOk()->assertJsonPath('categories.0.id', $yama->id)->assertJsonPath('categories.1.id', $raids->id)
-        ->assertJsonPath('goals', [$fang, $bow, $synapse]);
+        ->assertJsonPath('goals', [$bow, $synapse, [...$fang, 'priority' => 1]]);
     $this->patchJson("$url/categories/order", ['order' => $previous, 'expected_order' => $previous], $headers)->assertConflict();
 
     $this->putJson($url, [
@@ -181,7 +181,7 @@ it('shares the wanted group order, rejects stale moves, and keeps the order when
             'category_id' => $raids->id,
             'before_item_id' => $bow['item_id'],
             'expected_category_id' => null,
-            'expected_priority' => null,
+            'expected_priority' => 1,
         ],
     ], $headers)->assertOk()->assertJsonPath('categories.1.id', $raids->id);
 
@@ -220,6 +220,42 @@ it('reorders only the items in the selected wanted group and rejects stale or ou
     ], $headers)->assertConflict();
 
     $this->getJson($url, $headers)->assertOk()->assertJsonPath('goals', $expectedGoals);
+});
+
+it('orders ungrouped goals separately from named groups and keeps their priorities on subsequent saves', function (): void {
+    $group = $this->createSnapshotGroup();
+    $url = "/api/group/{$group->name}/wanted-items";
+    $headers = ['Authorization' => $group->hash];
+    $raids = $group->wantedCategories()->create(['name' => 'Raids', 'position' => 1]);
+    $bow = ['item_id' => 25862, 'target_quantity' => 1];
+    $fang = ['item_id' => 26219, 'target_quantity' => 2];
+    $synapse = ['item_id' => 29580, 'target_quantity' => 3, 'category_id' => $raids->id, 'priority' => 1];
+
+    $this->putJson($url, [...$bow, 'expected_quantity' => null], $headers)->assertOk()->assertJsonPath('priority', 1);
+    $this->putJson($url, [...$fang, 'expected_quantity' => null], $headers)->assertOk()->assertJsonPath('priority', 2);
+    $group->wantedItems()->forceCreate($synapse);
+    $originalOrder = [$bow['item_id'], $fang['item_id']];
+    $newOrder = [$fang['item_id'], $bow['item_id']];
+    $reorder = ['category_id' => null, 'order' => $newOrder, 'expected_order' => $originalOrder];
+
+    $this->patchJson("$url/categories/order", $reorder, $headers)->assertOk()
+        ->assertJsonPath('goals', [[...$fang, 'priority' => 1], $synapse, [...$bow, 'priority' => 2]]);
+    $this->patchJson("$url/categories/order", $reorder, $headers)->assertConflict();
+    $this->patchJson("$url/categories/order", [...$reorder, 'expected_order' => $newOrder, 'order' => [$synapse['item_id'], $fang['item_id']]], $headers)->assertConflict();
+
+    $hasta = ['item_id' => 11889, 'target_quantity' => 5];
+    $this->putJson($url, [...$hasta, 'expected_quantity' => null], $headers)->assertOk()->assertJsonPath('priority', 3);
+    $this->putJson($url, [
+        ...$hasta,
+        'expected_quantity' => 5,
+        'placement' => [
+            'category_id' => null, 'before_item_id' => $fang['item_id'], 'expected_category_id' => null, 'expected_priority' => 3,
+        ],
+    ], $headers)->assertOk()->assertJsonPath('priority', 1);
+
+    $this->getJson($url, $headers)->assertOk()->assertJsonPath('goals', [
+        $synapse, [...$hasta, 'priority' => 1], [...$fang, 'priority' => 2], [...$bow, 'priority' => 3],
+    ]);
 });
 
 it('moves and reorders child groups without changing their goals or allowing invalid hierarchy changes', function (): void {

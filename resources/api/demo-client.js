@@ -20,11 +20,11 @@ export default class DemoClient {
   gameDataPromise;
   storageLogStartedAt = Date.now();
   wantedItems = new Map([
-    [11889, { item_id: 11889, target_quantity: 5 }],
+    [11889, { item_id: 11889, target_quantity: 5, priority: 2 }],
     [25862, { item_id: 25862, target_quantity: 1, category_id: 2, priority: 1 }],
     [26219, { item_id: 26219, target_quantity: 2, category_id: 2, priority: 2 }],
     [29580, { item_id: 29580, target_quantity: 3, category_id: 4, priority: 1 }],
-    [29801, { item_id: 29801, target_quantity: 5 }],
+    [29801, { item_id: 29801, target_quantity: 5, priority: 1 }],
   ]);
   wantedCategories = new Map([
     [1, { id: 1, name: "Group content", parent_id: null, position: 1 }],
@@ -267,23 +267,31 @@ export default class DemoClient {
 
     if (placement) {
       delete goal.category_id;
-      delete goal.priority;
 
       const categoryId = placement.new_category
         ? this.addWantedCategory(placement.new_category.name, placement.new_category.parent_id)
         : placement.category_id;
 
       if (categoryId !== null) {
-        const destination = [...this.wantedItems.values()]
-          .filter((item) => item.category_id === categoryId && item.item_id !== item_id)
-          .sort((left, right) => left.priority - right.priority);
-        const position = destination.findIndex((item) => item.item_id === placement.before_item_id);
-        destination.splice(position === -1 ? destination.length : position, 0, goal);
-        destination.forEach(function setPriority(item, index) {
-          item.category_id = categoryId;
-          item.priority = index + 1;
-        });
+        goal.category_id = categoryId;
       }
+
+      const destination = [...this.wantedItems.values()]
+        .filter((item) => (item.category_id ?? null) === categoryId && item.item_id !== item_id)
+        .sort((left, right) => left.priority - right.priority);
+      const position = destination.findIndex((item) => item.item_id === placement.before_item_id);
+      destination.splice(position === -1 ? destination.length : position, 0, goal);
+      destination.forEach(function setPriority(item, index) {
+        item.priority = index + 1;
+      });
+    } else if (!existingGoal) {
+      goal.priority =
+        Math.max(
+          0,
+          ...[...this.wantedItems.values()]
+            .filter((item) => item.category_id === undefined)
+            .map((item) => item.priority),
+        ) + 1;
     }
 
     this.wantedItems.set(item_id, goal);
@@ -359,7 +367,7 @@ export default class DemoClient {
       }
     } else {
       for (const goal of this.wantedItems.values()) {
-        if (goal.category_id === category_id && positions.has(goal.item_id)) {
+        if ((goal.category_id ?? null) === category_id && positions.has(goal.item_id)) {
           goal.priority = positions.get(goal.item_id);
         }
       }

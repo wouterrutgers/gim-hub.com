@@ -24,7 +24,7 @@ async function loadGameData() {
   return { items, quests: new Map() };
 }
 
-async function mount({ goals = [], categories = [], readGroupData, fetchGameData = loadGameData }) {
+async function mount({ goals = [], categories = [], readGroupData, fetchGameData = loadGameData, reorderWanted }) {
   const pinia = createTestPinia();
   useApiStore(pinia).client = {
     fetchGameData,
@@ -40,6 +40,7 @@ async function mount({ goals = [], categories = [], readGroupData, fetchGameData
     async saveWantedItem(goal) {
       return { ...goal, goals: [...goals.filter((item) => item.item_id !== goal.item_id), goal], categories };
     },
+    reorderWanted,
   };
   useGroupStore(pinia);
   await vi.advanceTimersByTimeAsync(0);
@@ -405,4 +406,39 @@ it("reveals matches inside collapsed groups and restores the original group view
   expect(group.getAttribute("aria-expanded")).toBe("false");
   expect(container.querySelector('[data-item-id="11889"]')).toBeNull();
   expect(container.querySelector('[data-item-id="29801"]')).not.toBeNull();
+});
+
+it("reorders ungrouped goals across completion states and retains their priorities when bank counts change", async function reorderUngrouped() {
+  const goals = [
+    { item_id: 11889, target_quantity: 2, priority: 1 },
+    { item_id: 29801, target_quantity: 1, priority: 2 },
+    { item_id: 20714, target_quantity: 1, priority: 3 },
+  ];
+  let groupData = [{ id: 1, name: "Alice", bank: [29801, 1] }];
+  const reorderWanted = vi.fn(async (order) => ({
+    goals: goals.map((goal) => ({ ...goal, priority: order.indexOf(goal.item_id) + 1 })),
+    categories: [],
+  }));
+  const container = await mount({ goals, readGroupData: () => groupData, reorderWanted });
+  const listOrder = () => [...container.querySelectorAll(".wanted-goal")].map((row) => Number(row.dataset.itemId));
+  const reorderButton = [...container.querySelectorAll(".wanted-heading button")].find(
+    (button) => button.textContent.trim() === "Reorder",
+  );
+
+  reorderButton.click();
+  await nextTick();
+  expect(listOrder()).toEqual([11889, 29801, 20714]);
+  expect(container.querySelector(".wanted-section-title").textContent).toBe("Ungrouped");
+
+  container.querySelector('[data-item-id="29801"] .wanted-order-controls button').click();
+  await nextTick();
+  await nextTick();
+  expect(reorderWanted).toHaveBeenCalledWith([29801, 11889, 20714], [11889, 29801, 20714], { category_id: null });
+
+  reorderButton.click();
+  await nextTick();
+  expect(listOrder()).toEqual([11889, 20714, 29801]);
+  groupData = [{ id: 1, name: "Alice", bank: [] }];
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(listOrder()).toEqual([29801, 11889, 20714]);
 });

@@ -114,23 +114,21 @@
     const categories = new Map();
 
     for (const goal of goals.value) {
-      if (!categories.has(goal.category_id)) {
-        categories.set(goal.category_id, []);
+      const categoryId = goal.category_id ?? null;
+
+      if (!categories.has(categoryId)) {
+        categories.set(categoryId, []);
       }
 
-      categories.get(goal.category_id).push({
+      categories.get(categoryId).push({
         ...goal,
         name: itemName(goal.item_id),
         ...(countsAvailable.value ? wantedItemProgress(groupStore.items, goal) : {}),
       });
     }
 
-    for (const [category, rows] of categories) {
-      rows.sort(
-        category
-          ? (left, right) => left.priority - right.priority
-          : (left, right) => left.name.localeCompare(right.name),
-      );
+    for (const rows of categories.values()) {
+      rows.sort((left, right) => (left.priority ?? 0) - (right.priority ?? 0));
     }
 
     return categories;
@@ -169,7 +167,7 @@
   const canReorder = computed(
     () =>
       [...categoriesByParent.value.values()].some((entries) => entries.length > 1) ||
-      categories.value.some((category) => (goalsByCategory.value.get(category.id)?.length ?? 0) > 1),
+      [...goalsByCategory.value.values()].some((rows) => rows.length > 1),
   );
 
   function categoryPath(categoryId) {
@@ -219,13 +217,21 @@
 
   const sections = computed(function goalSections() {
     const namedSections = rootCategories.value.map(categorySection);
-    const ungrouped = goalsByCategory.value.get(undefined) ?? [];
-    const otherSections = countsAvailable.value
-      ? [
-          { key: "needed", title: "Still needed", rows: ungrouped.filter((row) => row.needed > 0) },
-          { key: "complete", title: "Completed", rows: ungrouped.filter((row) => row.needed === 0) },
-        ]
-      : [{ key: "targets", title: "Group targets", rows: ungrouped }];
+    const ungrouped = goalsByCategory.value.get(null) ?? [];
+    const otherSections = reordering.value
+      ? [{ key: "ungrouped", id: null, title: "Ungrouped", rows: ungrouped }]
+      : countsAvailable.value
+        ? [
+            { key: "needed", title: "Still needed", rows: ungrouped.filter((row) => row.needed > 0) },
+            {
+              key: "complete",
+              title: "Completed",
+              rows: ungrouped
+                .filter((row) => row.needed === 0)
+                .sort((left, right) => left.name.localeCompare(right.name)),
+            },
+          ]
+        : [{ key: "targets", title: "Group targets", rows: ungrouped }];
 
     return [...namedSections, ...otherSections.filter(({ rows }) => rows.length)];
   });
@@ -399,17 +405,21 @@
     return siblings(newCategoryParentId.value).find((category) => category.name.toLowerCase() === name)?.id ?? null;
   });
   const priorityOptions = computed(function destinationGoals() {
+    if (categoryChoice.value === NEW_CATEGORY && chosenCategory.value === null) {
+      return [];
+    }
+
     return (goalsByCategory.value.get(chosenCategory.value) ?? []).filter(
       (goal) => goal.item_id !== selectedItemId.value,
     );
   });
 
   function nextInCategory(goal) {
-    if (!goal?.category_id) {
+    if (!goal) {
       return null;
     }
 
-    const rows = goalsByCategory.value.get(goal.category_id);
+    const rows = goalsByCategory.value.get(goal.category_id ?? null);
     const index = rows.findIndex(({ item_id }) => item_id === goal.item_id);
 
     return rows[index + 1]?.item_id ?? null;
@@ -745,11 +755,12 @@
         if (placementChanged) {
           const category = categoriesById.value.get(savedGoal.category_id);
           const rank =
-            goalsByCategory.value.get(savedGoal.category_id).findIndex((goal) => goal.item_id === savedGoal.item_id) +
-            1;
+            goalsByCategory.value
+              .get(savedGoal.category_id ?? null)
+              .findIndex((goal) => goal.item_id === savedGoal.item_id) + 1;
           listStatus.value = category
             ? `${itemName(itemId)} is now priority ${rank} in ${categoryLabel(category)}.`
-            : `${itemName(itemId)} is now ungrouped.`;
+            : `${itemName(itemId)} is now priority ${rank} among ungrouped items.`;
         }
       }
 
@@ -1256,7 +1267,7 @@
             </div>
           </template>
           <template #goals="{ section }">
-            <component :is="section.ranked ? 'ol' : 'ul'" class="wanted-goals rsborder rsbackground" role="list">
+            <ol class="wanted-goals rsborder rsbackground" role="list">
               <li
                 v-for="(goal, index) in section.rows"
                 :key="goal.item_id"
@@ -1276,11 +1287,14 @@
                     </div>
                   </div>
                   <strong v-if="goal.needed" class="wanted-shortfall">{{ goal.needed.toLocaleString() }} needed</strong>
-                  <strong v-else-if="section.ranked && goal.needed === 0" class="wanted-shortfall wanted-complete">
+                  <strong
+                    v-else-if="(section.ranked || reordering) && goal.needed === 0"
+                    class="wanted-shortfall wanted-complete"
+                  >
                     Complete
                   </strong>
                   <WantedOrderControls
-                    v-if="reordering && section.ranked && section.rows.length > 1"
+                    v-if="reordering && section.rows.length > 1"
                     class="wanted-goal-action"
                     :label="goal.name"
                     :index="index"
@@ -1314,7 +1328,7 @@
                   @toggle-material="toggleMaterial(goal.item_id, $event)"
                 />
               </li>
-            </component>
+            </ol>
           </template>
         </WantedSection>
       </template>

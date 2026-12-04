@@ -1,14 +1,15 @@
-FROM dunglas/frankenphp:php8.5 AS base
+FROM dunglas/frankenphp:php8.6 AS base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends supervisor \
     && rm -rf /var/lib/apt/lists/*
 
 RUN install-php-extensions \
+    mbstring \
     pcntl \
     pdo_mysql \
     pdo_sqlite \
-    redis \
+    redis-6.4.0RC2 \
     bcmath \
     zip \
     opcache

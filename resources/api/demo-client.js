@@ -298,6 +298,23 @@ export default class DemoClient {
   async saveWantedCategory(categoryId, { name, parent_id }) {
     const categories = [...this.wantedCategories.values()];
 
+    for (
+      let ancestorId = parent_id;
+      ancestorId !== null;
+      ancestorId = this.wantedCategories.get(ancestorId).parent_id
+    ) {
+      if (!this.wantedCategories.has(ancestorId)) {
+        return { ...(await this.fetchWantedItems()), error: "Choose an existing parent group." };
+      }
+
+      if (ancestorId === categoryId) {
+        return {
+          ...(await this.fetchWantedItems()),
+          error: "A group cannot be moved into itself or one of its subgroups.",
+        };
+      }
+    }
+
     if (
       categories.some(
         (category) =>

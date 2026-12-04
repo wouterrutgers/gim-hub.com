@@ -19,7 +19,7 @@
     }"
   >
     <header class="wanted-section-heading">
-      <component :is="section.ranked && section.parentId !== null ? 'h4' : 'h3'" class="wanted-section-title">
+      <component :is="`h${Math.min((section.depth ?? 0) + 3, 6)}`" class="wanted-section-title">
         <button
           v-if="section.ranked && (section.rows.length || section.children.length)"
           type="button"
@@ -30,16 +30,20 @@
           @click="emit('toggle', section.id)"
         >
           <span class="chevron" :class="{ 'chevron-right': !expanded }" aria-hidden="true" />
-          {{ section.title }}
+          {{ section.displayTitle }}
         </button>
-        <template v-else>{{ section.title }}</template>
+        <template v-else>{{ section.displayTitle ?? section.title }}</template>
       </component>
       <slot name="actions" :section="section" />
     </header>
     <div :id="section.ranked ? `wanted-group-${section.id}` : undefined" :hidden="!expanded">
       <template v-if="expanded">
         <slot v-if="section.rows.length" name="goals" :section="section" />
-        <div v-if="section.children?.length" class="wanted-children">
+        <div
+          v-if="section.children?.length"
+          class="wanted-children"
+          :class="{ 'wanted-children-deep': section.depth >= 3 }"
+        >
           <WantedSection
             v-for="child in section.children"
             :key="child.key"

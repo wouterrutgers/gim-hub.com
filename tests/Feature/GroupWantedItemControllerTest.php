@@ -253,7 +253,6 @@ it('moves and reorders child groups without changing their goals or allowing inv
     $this->patchJson("$url/categories/{$parent->id}", [
         'name' => 'Group content', 'parent_id' => $raids->id, 'expected_name' => 'Group content', 'expected_parent_id' => null,
     ], $headers)->assertConflict();
-    $this->postJson("$url/categories", ['name' => 'Too deep', 'parent_id' => $raids->id], $headers)->assertConflict();
     $this->postJson("$url/categories", ['name' => 'RAIDS', 'parent_id' => $parent->id], $headers)->assertConflict();
 
     $this->patchJson("$url/categories/order", [
@@ -270,4 +269,37 @@ it('moves and reorders child groups without changing their goals or allowing inv
         ]);
 
     $this->deleteJson("$url/categories/$gwd", [], $headers)->assertOk()->assertJsonCount(2, 'categories');
+});
+
+it('creates deeply nested wanted groups and moves whole branches without allowing cycles', function (): void {
+    $group = $this->createSnapshotGroup();
+    $url = "/api/group/{$group->name}/wanted-items";
+    $headers = ['Authorization' => $group->hash];
+    $content = $group->wantedCategories()->create(['name' => 'Group content', 'position' => 1]);
+    $raids = $group->wantedCategories()->create(['name' => 'Raids', 'parent_id' => $content->id, 'position' => 1]);
+    $solo = $group->wantedCategories()->create(['name' => 'Solo content', 'position' => 2]);
+    $bosses = $group->wantedCategories()->create(['name' => 'Bosses', 'parent_id' => $solo->id, 'position' => 1]);
+
+    $gwd = $this->postJson("$url/categories", ['name' => 'God Wars Dungeon', 'parent_id' => $raids->id], $headers)
+        ->assertOk()->json('category_id');
+    $bandos = $this->putJson($url, [
+        'item_id' => 11889, 'target_quantity' => 1, 'expected_quantity' => null,
+        'placement' => [
+            'category_id' => null, 'before_item_id' => null, 'expected_category_id' => null, 'expected_priority' => null,
+            'new_category' => ['name' => 'Bandos', 'parent_id' => $gwd],
+        ],
+    ], $headers)->assertOk()->json('category_id');
+
+    $move = [
+        'name' => 'Raids', 'parent_id' => $bosses->id, 'expected_name' => 'Raids', 'expected_parent_id' => $content->id,
+    ];
+    $this->patchJson("$url/categories/{$raids->id}", [...$move, 'parent_id' => $bandos], $headers)->assertConflict();
+    $this->patchJson("$url/categories/{$raids->id}", [...$move, 'parent_id' => $raids->id], $headers)->assertConflict();
+    $this->patchJson("$url/categories/{$raids->id}", $move, $headers)->assertOk();
+
+    $this->getJson($url, $headers)->assertOk()
+        ->assertJsonFragment(['id' => $raids->id, 'name' => 'Raids', 'parent_id' => $bosses->id, 'position' => 1])
+        ->assertJsonFragment(['id' => $gwd, 'name' => 'God Wars Dungeon', 'parent_id' => $raids->id, 'position' => 1])
+        ->assertJsonFragment(['id' => $bandos, 'name' => 'Bandos', 'parent_id' => $gwd, 'position' => 1])
+        ->assertJsonPath('goals', [['item_id' => 11889, 'target_quantity' => 1, 'category_id' => $bandos, 'priority' => 1]]);
 });

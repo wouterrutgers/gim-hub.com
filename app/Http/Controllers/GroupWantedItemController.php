@@ -185,14 +185,17 @@ class GroupWantedItemController extends Controller
 
     protected function categoryError(Group $group, string $name, ?int $parentId, ?GroupWantedCategory $category = null): ?string
     {
-        $categories = $group->wantedCategories()->get();
+        $categories = $group->wantedCategories()->get()->keyBy('id');
 
-        if ($parentId !== null) {
-            $parent = $categories->find($parentId);
+        for ($ancestorId = $parentId; $ancestorId !== null; $ancestorId = $ancestor->parent_id) {
+            $ancestor = $categories->get($ancestorId);
 
-            if (! $parent || $parent->parent_id !== null || $parentId === $category?->id
-                || ($category && $categories->contains('parent_id', $category->id))) {
-                return 'Choose a top level group without creating additional levels.';
+            if (! $ancestor) {
+                return 'Choose an existing parent group.';
+            }
+
+            if ($ancestorId === $category?->id) {
+                return 'A group cannot be moved into itself or one of its subgroups.';
             }
         }
 

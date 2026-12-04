@@ -212,10 +212,22 @@
   border-start-end-radius: 0;
 }
 
+.wanted-section-title:is(h5, h6) {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
 .wanted-section-ranked > .wanted-section-heading > .wanted-section-title {
   flex: 1 1 auto;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+:root.classic-mode .wanted-section-title:is(h5, h6) {
+  font-family: rsbold, arial, sans-serif;
 }
 
 .wanted-section-toggle {
@@ -254,6 +266,12 @@
   margin: 6px 0 0 12px;
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--light-border);
+}
+
+.wanted-children.wanted-children-deep {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 
 .wanted-goal {

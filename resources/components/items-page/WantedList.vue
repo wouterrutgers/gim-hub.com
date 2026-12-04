@@ -159,30 +159,53 @@
   }
 
   const rootCategories = computed(() => siblings(null));
-  const orderedCategories = computed(() =>
-    rootCategories.value.flatMap((category) => [category, ...siblings(category.id)]),
-  );
+  const orderedCategories = computed(function orderCategories() {
+    function descendants(parentId) {
+      return siblings(parentId).flatMap((category) => [category, ...descendants(category.id)]);
+    }
+
+    return descendants(null);
+  });
   const canReorder = computed(
     () =>
       [...categoriesByParent.value.values()].some((entries) => entries.length > 1) ||
       categories.value.some((category) => (goalsByCategory.value.get(category.id)?.length ?? 0) > 1),
   );
 
-  function categoryLabel(category) {
-    const parent = categoriesById.value.get(category.parent_id);
+  function categoryPath(categoryId) {
+    const path = [];
 
-    return parent ? `${parent.name} / ${category.name}` : category.name;
+    for (
+      let category = categoriesById.value.get(categoryId);
+      category;
+      category = categoriesById.value.get(category.parent_id)
+    ) {
+      path.push(category);
+    }
+
+    return path.reverse();
   }
 
-  function categorySection(category, index, entries) {
+  function categoryLabel(category) {
+    return categoryPath(category.id)
+      .map(({ name }) => name)
+      .join(" / ");
+  }
+
+  function categorySection(category, index, entries, depth = 0) {
     const rows = goalsByCategory.value.get(category.id) ?? [];
-    const children = siblings(category.id).map(categorySection);
+    const children = siblings(category.id).map((child, index, entries) =>
+      categorySection(child, index, entries, depth + 1),
+    );
 
     return {
       key: `category:${category.id}`,
       id: category.id,
       parentId: category.parent_id,
       title: category.name,
+      depth,
+      displayTitle:
+        depth > 3 ? `${categoriesById.value.get(category.parent_id).name} / ${category.name}` : category.name,
       ranked: true,
       index,
       siblingCount: entries.length,
@@ -243,11 +266,8 @@
   }
 
   function revealCategory(categoryId) {
-    const category = categoriesById.value.get(categoryId);
-
-    if (category) {
+    for (const category of categoryPath(categoryId)) {
       collapsed.value.delete(category.id);
-      collapsed.value.delete(category.parent_id);
     }
   }
 
@@ -263,9 +283,9 @@
       editedCategory.value && !categoryHasChildren.value && !goalsByCategory.value.get(editedCategory.value.id)?.length,
   );
   const availableParents = computed(() =>
-    categoryHasChildren.value
-      ? []
-      : rootCategories.value.filter((category) => category.id !== editedCategory.value?.id),
+    orderedCategories.value.filter(
+      (category) => !categoryPath(category.id).some((ancestor) => ancestor.id === editedCategory.value?.id),
+    ),
   );
 
   watch(
@@ -981,14 +1001,13 @@
           <div class="wanted-placement">
             <label for="wanted-parent-group">Parent group</label>
             <span class="select-container">
-              <select id="wanted-parent-group" v-model="categoryParentId" :disabled="saving || categoryHasChildren">
+              <select id="wanted-parent-group" v-model="categoryParentId" :disabled="saving">
                 <option :value="null">No parent group</option>
                 <option v-for="parent in availableParents" :key="parent.id" :value="parent.id">
-                  {{ parent.name }}
+                  {{ categoryLabel(parent) }}
                 </option>
               </select>
             </span>
-            <p v-if="categoryHasChildren" class="wanted-note">Move child groups first to change the parent group.</p>
           </div>
         </div>
         <p v-if="categoryError" class="validation-error" role="alert">{{ categoryError }}</p>
@@ -1124,8 +1143,8 @@
                     @change="beforeItemId = null"
                   >
                     <option :value="null">No parent group</option>
-                    <option v-for="parent in rootCategories" :key="parent.id" :value="parent.id">
-                      {{ parent.name }}
+                    <option v-for="parent in orderedCategories" :key="parent.id" :value="parent.id">
+                      {{ categoryLabel(parent) }}
                     </option>
                   </select>
                 </span>

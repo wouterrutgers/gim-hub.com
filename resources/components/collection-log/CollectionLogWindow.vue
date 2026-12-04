@@ -9,6 +9,7 @@
   import PlayerIcon from "../player-icon/PlayerIcon.vue";
   import { serializeTooltip } from "../tooltip/tooltip-data";
   import mappings from "./mappings.json";
+  import extraMappings from "./extra-mappings.json";
   import "./collection-log.css";
 
   const completionMappings = mappings;
@@ -29,8 +30,9 @@
       : gameDataStore.gameData.collectionLogInfo.itemPages.get(props.initialItemId);
   const currentTabName = ref(initialPage?.tab ?? "Bosses");
   const pageIndex = ref(initialPage?.index ?? 0);
-  const hiscores = ref();
-  const hiscoresError = ref();
+  const groupHiscores = ref(new Map());
+  const hiscoresErrors = ref(new Map());
+  const hiscoresError = computed(() => hiscoresErrors.value.get(props.player));
 
   const collection = computed(function getCollection() {
     return groupStore.collections.get(props.player);
@@ -115,7 +117,27 @@
           ? "collection-log-page-obtained-some"
           : "collection-log-page-obtained-none",
       completions: buildCompletionLines(page.name).map(function buildCompletion(line) {
-        return { ...line, count: hiscores.value === undefined ? undefined : (hiscores.value.get(line.lookupKey) ?? 0) };
+        const memberQuantities = [];
+
+        for (const name of groupStore.memberNames) {
+          if (name === "@SHARED") {
+            continue;
+          }
+
+          const value = completionValue(line, name);
+
+          if (value > 0) {
+            memberQuantities.push({ name, quantity: formatCompletion(line, value) });
+          }
+        }
+
+        return {
+          ...line,
+          value: formatCompletion(line, completionValue(line, props.player)),
+          tooltip: memberQuantities.length
+            ? serializeTooltip({ type: "collection-log-stat", name: line.label, memberQuantities })
+            : undefined,
+        };
       }),
       items,
     };
@@ -142,11 +164,49 @@
   function buildCompletionLines(pageName) {
     const entry = completionMappings[pageName];
 
-    if (entry === "kills") {
-      return [{ label: `${pageName} kills`, lookupKey: pageName }];
+    const lines = entry === "kills" ? [{ label: `${pageName} kills`, lookupKey: pageName }] : (entry ?? []);
+    const extra = (extraMappings.automatic[pageName] ?? []).map(function extraLine(label) {
+      return {
+        label,
+        lookupKey: label === "Rifts closed" ? label : undefined,
+        statKey: `${pageName}|${label}`.toLowerCase(),
+        personalBest: label.startsWith("Personal best"),
+      };
+    });
+
+    return [...lines, ...extra];
+  }
+
+  function completionValue(line, player) {
+    const hiscore = line.lookupKey ? groupHiscores.value.get(player)?.get(line.lookupKey) : undefined;
+    const stat = line.statKey ? groupStore.memberStates.get(player)?.collectionLogStats?.get(line.statKey) : undefined;
+
+    if (hiscore !== undefined && stat !== undefined) {
+      return Math.max(hiscore, stat);
     }
 
-    return entry ?? [];
+    return stat ?? hiscore;
+  }
+
+  function formatCompletion(line, value) {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (!line.personalBest) {
+      return value.toLocaleString();
+    }
+
+    const hours = Math.floor(value / 360000);
+    const minutes = Math.floor((value % 360000) / 6000)
+      .toString()
+      .padStart(hours ? 2 : 1, "0");
+    const seconds = Math.floor((value % 6000) / 100)
+      .toString()
+      .padStart(2, "0");
+    const fraction = value % 100;
+
+    return `${hours ? `${hours}:` : ""}${minutes}:${seconds}${fraction ? `.${fraction.toString().padStart(2, "0")}` : ""}`;
   }
 
   function selectTab(tab) {
@@ -157,35 +217,38 @@
   }
 
   watch(
-    function getPlayer() {
-      return props.player;
-    },
-    function loadHiscores(player, _previousPlayer, onCleanup) {
-      if (!apiStore.client) {
+    () => [apiStore.client, groupStore.memberNames, props.player],
+    function loadHiscores([client, memberNames, player], _previous, onCleanup) {
+      groupHiscores.value = new Map();
+      hiscoresErrors.value = new Map();
+
+      if (!client) {
         return;
       }
 
       let cancelled = false;
-      onCleanup(function cancelHiscoresRequest() {
+      onCleanup(function cancelHiscoresRequests() {
         cancelled = true;
       });
-      apiStore.client.fetchMemberHiscores(player).then(
-        function storeHiscores(result) {
-          if (!cancelled) {
-            hiscores.value = result;
-            hiscoresError.value = undefined;
-          }
-        },
-        function reportHiscoresError(reason) {
-          if (cancelled) {
-            return;
-          }
 
-          hiscoresError.value = reason instanceof Error ? reason.message : "Unknown error";
-          hiscores.value = new Map();
-          console.warn(`Failed to get hiscores for '${player}': `, hiscoresError.value);
-        },
-      );
+      for (const name of new Set([player, ...memberNames])) {
+        if (name === "@SHARED") {
+          continue;
+        }
+
+        client.fetchMemberHiscores(name).then(
+          function storeHiscores(result) {
+            if (!cancelled) {
+              groupHiscores.value.set(name, result);
+            }
+          },
+          function reportHiscoresError(reason) {
+            if (!cancelled) {
+              hiscoresErrors.value.set(name, reason instanceof Error ? reason.message : "Unknown error");
+            }
+          },
+        );
+      }
     },
     { immediate: true },
   );
@@ -276,24 +339,62 @@
               <h2 class="collection-log-page-name-link">
                 <a :href="currentPage.wikiLink" target="_blank" rel="noopener noreferrer">{{ currentPage.name }}</a>
               </h2>
-              Obtained:
-              <span :class="currentPage.completionClass"
-                >{{ currentPage.obtained }}/{{ currentPage.items.length }}</span
-              >
-              <br />
-              <template v-for="completion in currentPage.completions" :key="completion.label">
-                {{ completion.label }}:
-                <span
-                  :class="
-                    completion.count === undefined
-                      ? 'collection-log-page-completion-quantity-loading'
-                      : 'collection-log-page-completion-quantity'
-                  "
+              <dl class="collection-log-page-stats">
+                <div class="collection-log-page-stat">
+                  <dt>Obtained</dt>
+                  <dd :class="currentPage.completionClass">
+                    <span>{{ currentPage.obtained }} / {{ currentPage.items.length }}</span>
+                    <span
+                      v-if="currentPage.items.length"
+                      class="collection-log-page-progress"
+                      :style="{ '--obtained-share': currentPage.obtained / currentPage.items.length }"
+                      aria-hidden="true"
+                    />
+                  </dd>
+                </div>
+                <div
+                  v-for="completion in currentPage.completions"
+                  :key="completion.label"
+                  class="collection-log-page-stat"
                 >
-                  {{ completion.count ?? "-" }}
-                </span>
-                <br />
-              </template>
+                  <dt>{{ completion.label }}</dt>
+                  <dd>
+                    <span
+                      class="collection-log-page-stat-value"
+                      :class="
+                        completion.value === undefined
+                          ? 'collection-log-page-completion-quantity-loading'
+                          : 'collection-log-page-completion-quantity'
+                      "
+                      :data-tooltip="completion.tooltip"
+                      :tabindex="completion.tooltip ? 0 : undefined"
+                      :aria-label="
+                        completion.tooltip
+                          ? `${completion.label}: ${completion.value ?? 'Unknown'}. Compare group`
+                          : undefined
+                      "
+                    >
+                      {{ completion.value ?? "-" }}
+                      <svg
+                        v-if="completion.tooltip"
+                        class="collection-log-page-stat-group-icon"
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="7" cy="6" r="3" />
+                        <path
+                          d="M2 17v-1.5A4.5 4.5 0 0 1 6.5 11h1a4.5 4.5 0 0 1 4.5 4.5V17M13 3.3a3 3 0 0 1 0 5.4M14 11a4.5 4.5 0 0 1 4 4.5V17"
+                        />
+                      </svg>
+                    </span>
+                  </dd>
+                </div>
+              </dl>
             </div>
 
             <div class="collection-log-page-items">

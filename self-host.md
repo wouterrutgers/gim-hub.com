@@ -39,6 +39,7 @@ services:
   mysql:
     image: mysql:9.7
     restart: unless-stopped
+    command: --skip-log-bin
     environment:
       MYSQL_DATABASE: gim
       MYSQL_USER: gim
@@ -148,6 +149,16 @@ docker compose exec app php artisan schedule:list
 - HTTP works without a custom Caddyfile. If an existing reverse proxy handles HTTPS, forward requests to the app's HTTP port and set `APP_URL=https://yourdomain.com` and `OCTANE_HTTPS=true`.
 
 ## Advanced configuration
+
+### MySQL binary logging
+
+The example disables MySQL binary logging to reduce disk usage. Remove `command: --skip-log-bin` if you need replication or point-in-time recovery.
+
+For existing installations, back up your database and add `command: --skip-log-bin` to the `mysql` service. Existing binary logs are not removed automatically; [purge them](https://dev.mysql.com/doc/refman/9.7/en/purge-binary-logs.html) before disabling logging if you no longer need them. Then apply the change:
+
+```bash
+docker compose up -d mysql
+```
 
 ### HTTPS setup
 

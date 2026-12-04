@@ -33,6 +33,31 @@
   text-align: right;
 }
 
+.tooltip-collection-log-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip-collection-log-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tooltip-collection-log-stats dd {
+  margin: 0;
+  color: var(--yellow);
+  font-weight: 600;
+  text-align: end;
+  white-space: nowrap;
+}
+
 #tooltip hr {
   height: 1px;
   margin-block: 6px;

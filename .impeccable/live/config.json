@@ -1,0 +1,5 @@
+{
+  "files": ["resources/views/index.blade.php"],
+  "insertBefore": "</body>",
+  "commentSyntax": "html"
+}

@@ -10,6 +10,7 @@
   const tooltipElement = ref(null);
   const pointerPosition = ref({ x: 0, y: 0 });
   const tooltip = ref();
+  let touchTarget;
   let touchTooltipElement;
   let tooltipTrigger;
 
@@ -26,7 +27,7 @@
     window.addEventListener("pointerover", handlePointerOver);
     window.addEventListener("pointerout", handlePointerOut);
     window.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("pointercancel", hideTooltip);
+    window.addEventListener("pointercancel", handlePointerCancel);
     window.addEventListener("resize", hideTooltip);
     window.addEventListener("click", handleClick);
     window.addEventListener("scroll", handleScroll, { capture: true });
@@ -40,7 +41,7 @@
     window.removeEventListener("pointerover", handlePointerOver);
     window.removeEventListener("pointerout", handlePointerOut);
     window.removeEventListener("pointerdown", handlePointerDown);
-    window.removeEventListener("pointercancel", hideTooltip);
+    window.removeEventListener("pointercancel", handlePointerCancel);
     window.removeEventListener("resize", hideTooltip);
     window.removeEventListener("click", handleClick);
     window.removeEventListener("scroll", handleScroll, { capture: true });
@@ -189,33 +190,39 @@
   }
 
   function handlePointerDown(event) {
-    const touchedElement = getDataTooltipElement(event.target);
+    touchTarget = event.pointerType === "touch" ? getDataTooltipElement(event.target) : undefined;
 
-    if (event.pointerType === "touch" && touchedElement && touchedElement !== touchTooltipElement) {
-      touchTooltipElement = touchedElement;
-      pointerPosition.value = { x: event.clientX, y: event.clientY };
-      showTooltip(touchedElement, touchedElement.dataset.tooltip);
-
-      return;
+    if (!touchTarget || touchTarget !== touchTooltipElement) {
+      hideTooltip();
     }
+  }
 
+  function handlePointerCancel() {
+    touchTarget = undefined;
     hideTooltip();
   }
 
   function handleClick(event) {
-    if (!touchTooltipElement || event.detail === 0 || getDataTooltipElement(event.target) !== touchTooltipElement) {
+    const touchedElement = touchTarget;
+    touchTarget = undefined;
+
+    if (!touchedElement || event.detail === 0 || getDataTooltipElement(event.target) !== touchedElement) {
       return;
     }
 
-    if (touchTooltipElement.tagName === "A") {
-      event.preventDefault();
-
-      return;
-    }
-
-    if (touchTooltipElement.tagName === "BUTTON") {
+    if (touchedElement === touchTooltipElement || touchedElement.tagName === "BUTTON") {
       hideTooltip();
+
+      return;
     }
+
+    if (touchedElement.tagName === "A") {
+      event.preventDefault();
+    }
+
+    touchTooltipElement = touchedElement;
+    pointerPosition.value = { x: event.clientX, y: event.clientY };
+    showTooltip(touchedElement, touchedElement.dataset.tooltip);
   }
 
   function hideTooltip() {

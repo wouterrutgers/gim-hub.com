@@ -77,6 +77,9 @@ async function visitRegions(renderer) {
 }
 
 function mountMap() {
+  vi.stubGlobal("matchMedia", function matchMedia() {
+    return { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  });
   const pinia = createTestPinia();
   setActivePinia(pinia);
   document.body.innerHTML = '<div id="test-canvas-map"></div>';

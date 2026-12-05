@@ -9,6 +9,7 @@
     rows: { type: Array, required: true },
     members: { type: Map, required: true },
     timestamp: { type: Number, required: true },
+    headingLevel: { type: String, default: "h3" },
   });
   const emit = defineEmits(["open-collection-log"]);
   const gameDataStore = useGameDataStore();
@@ -82,13 +83,14 @@
 <template>
   <ol class="activity-timeline" role="list">
     <li v-for="({ entry, recentSession, presentation }, index) in timeline" :key="entry.id" :data-entry-id="entry.id">
-      <h3
+      <component
+        :is="props.headingLevel"
         v-if="index === 0 || sectionLabel(props.rows[index]) !== sectionLabel(props.rows[index - 1])"
         class="activity-date"
         :class="{ 'activity-recent-heading': recentSession }"
       >
         {{ sectionLabel(props.rows[index]) }}
-      </h3>
+      </component>
       <article :class="['activity-card', { 'activity-milestone': presentation.milestone }]">
         <component :is="presentation.details.length ? 'details' : 'div'" class="activity-card-content">
           <component :is="presentation.details.length ? 'summary' : 'div'" class="activity-card-summary">

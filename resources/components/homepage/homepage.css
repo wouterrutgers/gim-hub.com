@@ -87,7 +87,7 @@
 #homepage-links {
   display: flex;
   gap: 12px;
-  padding: 12px 28px 0;
+  padding: 20px 28px 0;
 }
 
 #homepage-links .men-button {
@@ -96,7 +96,7 @@
 }
 
 .homepage-demo-link {
-  padding: 16px 28px 24px;
+  padding: 12px 28px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -137,7 +137,7 @@
   }
 
   .homepage-logo {
-    max-width: 200px;
+    max-width: 160px;
   }
 
   .homepage-introduction {

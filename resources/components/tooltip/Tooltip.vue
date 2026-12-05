@@ -27,6 +27,7 @@
     window.addEventListener("pointerout", handlePointerOut);
     window.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("pointercancel", hideTooltip);
+    window.addEventListener("resize", hideTooltip);
     window.addEventListener("click", handleClick);
     window.addEventListener("scroll", handleScroll, { capture: true });
     window.addEventListener("focusin", handleFocusIn);
@@ -40,6 +41,7 @@
     window.removeEventListener("pointerout", handlePointerOut);
     window.removeEventListener("pointerdown", handlePointerDown);
     window.removeEventListener("pointercancel", hideTooltip);
+    window.removeEventListener("resize", hideTooltip);
     window.removeEventListener("click", handleClick);
     window.removeEventListener("scroll", handleScroll, { capture: true });
     window.removeEventListener("focusin", handleFocusIn);
@@ -263,7 +265,7 @@
 </script>
 
 <template>
-  <div id="tooltip-container" ref="container">
+  <div v-show="tooltip !== undefined" id="tooltip-container" ref="container">
     <div id="tooltip" ref="tooltipElement" role="tooltip">
       <template v-if="typeof tooltip === 'string'">{{ tooltip }}</template>
 

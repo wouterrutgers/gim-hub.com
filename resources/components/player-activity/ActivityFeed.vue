@@ -297,6 +297,12 @@
       </div>
     </div>
     <div v-if="comparing" class="activity-player-buttons" role="group" aria-label="Select players to compare">
+      <p class="activity-comparison-selection">
+        {{ comparisonPlayers.length }} of {{ members.size }} players selected
+        <span v-if="comparisonPlayers.length > 2" class="activity-comparison-scroll-hint">
+          · Scroll sideways to see more columns
+        </span>
+      </p>
       <div class="activity-player-options">
         <button
           type="button"
@@ -347,6 +353,7 @@
         :rows="timelineRows"
         :members="members"
         :timestamp="timestamp"
+        :heading-level="props.collapsible ? 'h3' : 'h2'"
         @open-collection-log="openCollectionLog"
       />
       <p v-if="activityStore.loadingOlder" class="activity-empty" role="status">Loading earlier activity…</p>

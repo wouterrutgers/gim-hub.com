@@ -48,6 +48,10 @@
   cursor: grab;
 }
 
+#canvas-map.interactive:focus-visible {
+  outline-offset: -3px;
+}
+
 #canvas-map.dragging {
   cursor: grabbing;
 }
@@ -171,5 +175,11 @@
 
   #canvas-map-controls > .select-container {
     flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #canvas-map {
+    transition: none;
   }
 }

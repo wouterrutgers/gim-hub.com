@@ -16,7 +16,7 @@
   --border: #94866d;
   --muted: #52351e;
   --text: #000;
-  --link: #936039;
+  --link: #70401f;
   --link-hover: #52351e;
   --button-background: #605443;
   --button-text: #fff;
@@ -25,13 +25,13 @@
   --light-border: #b8a282;
   --darken: var(--surface-raised);
   --black: #000;
-  --invalid: #ba0000;
+  --invalid: #950000;
   --graph-grid-border: #c4b89f;
   --orange: var(--link-hover);
   --orange-light: var(--link-hover);
   --yellow: var(--link-hover);
   --yellow-light: var(--link-hover);
-  --red: #ba0000;
+  --red: var(--invalid);
   --green: #2e5e05;
   --green-light: #1b8408;
   --white: var(--text);
@@ -59,9 +59,9 @@
   --selected: #384766;
   --elevated: #384766;
   --light-border: #384766;
-  --invalid: #f26d60;
+  --invalid: #ffa298;
   --graph-grid-border: #3f5073;
-  --red: #f26d60;
+  --red: var(--invalid);
   --green: #c3e8a3;
   --green-light: #c3e8a3;
 }
@@ -86,9 +86,9 @@
   --selected: #4a4038;
   --elevated: #4a4038;
   --light-border: #4a4038;
-  --invalid: #f26d60;
+  --invalid: #ffa298;
   --graph-grid-border: #554a41;
-  --red: #f26d60;
+  --red: var(--invalid);
   --green: #c3e8a3;
   --green-light: #c3e8a3;
 }
@@ -456,7 +456,14 @@ legend {
 
 @media (pointer: coarse) {
   .men-button,
+  .men-button.small,
+  .men-button.men-button-small,
   .select-container {
+    min-height: 44px;
+  }
+
+  .dialog-close {
+    min-width: 44px;
     min-height: 44px;
   }
 }

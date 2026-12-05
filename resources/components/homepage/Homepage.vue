@@ -32,6 +32,11 @@
         <h1 id="homepage-heading">Welcome to GIM hub</h1>
         <p>See what your group has, where everyone is, and how far you've come.</p>
       </header>
+      <div id="homepage-links">
+        <AppLink href="/create-group" class="button-primary">Create a group</AppLink>
+        <AppLink :href="hasLogin ? '/group' : '/login'">{{ hasLogin ? "Open your group" : "Sign in" }}</AppLink>
+      </div>
+      <p class="homepage-demo-link"><RouterLink to="/demo">Try the demo</RouterLink> to have a look around.</p>
       <div class="homepage-tools">
         <div v-for="feature in features" :key="feature.title" class="homepage-tool">
           <CachedImage alt="" :src="feature.icon" width="30" height="30" />
@@ -41,11 +46,6 @@
           </div>
         </div>
       </div>
-      <div id="homepage-links">
-        <AppLink href="/create-group" class="button-primary">Create a group</AppLink>
-        <AppLink :href="hasLogin ? '/group' : '/login'">{{ hasLogin ? "Open your group" : "Sign in" }}</AppLink>
-      </div>
-      <p class="homepage-demo-link"><RouterLink to="/demo">Try the demo</RouterLink> to have a look around.</p>
       <footer>
         <span>Free to use with RuneLite</span>
         <RouterLink to="/setup-instructions">Plugin setup</RouterLink>

@@ -24,7 +24,7 @@
 .activity-feed-period {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .activity-collapse {
@@ -81,6 +81,16 @@
   padding: 0 12px 12px;
 }
 
+.activity-comparison-selection {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.activity-comparison-scroll-hint {
+  display: none;
+}
+
 .activity-player-options {
   display: flex;
   flex-wrap: wrap;
@@ -109,7 +119,7 @@
 
 .activity-feed-filters select {
   padding-block: 6px;
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
 }
 
@@ -117,7 +127,7 @@
   display: flex;
   align-items: center;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .activity-drop-filter input {
@@ -144,7 +154,7 @@
   margin: 16px 0 4px;
   border-bottom: 1px solid var(--light-border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -159,7 +169,7 @@
 
 .activity-time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -257,20 +267,20 @@
 .activity-unlock {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .activity-card-details {
   padding-left: 10px;
   margin-top: 6px;
   border-left: 1px solid var(--light-border);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
 .activity-detail-range {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .activity-card-details ul {
@@ -371,7 +381,7 @@
 }
 
 .activity-page-feed :is(.activity-time, .activity-unlock, .activity-detail-range) {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .activity-page-feed.activity-comparison-feed .activity-feed-filters {
@@ -427,7 +437,7 @@
 
 .activity-comparison-empty {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .activity-comparison-period th {
@@ -440,7 +450,7 @@
 .activity-comparison-category th {
   padding-block: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .activity-comparison-heading {
@@ -523,6 +533,12 @@
   }
 }
 
+@container activity-page (width < 920px) {
+  .activity-comparison-scroll-hint {
+    display: inline;
+  }
+}
+
 @container activity-page (width < 400px) {
   .activity-page-feed .activity-feed-header {
     grid-template-columns: minmax(0, 1fr);
@@ -571,13 +587,6 @@
 
   .activity-page-feed .activity-player-buttons {
     padding-inline: 14px;
-  }
-
-  .activity-page-feed .activity-player-options {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 5px;
-    margin: -5px;
   }
 
   .activity-page-feed .activity-feed-scroll {
@@ -652,6 +661,13 @@
     grid-area: 2 / 2;
     min-width: 0;
     padding-bottom: 6px;
+  }
+
+  .activity-page-feed .activity-player-options {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 5px;
+    margin: -5px;
   }
 
   .activity-page-feed .activity-feed-filters {

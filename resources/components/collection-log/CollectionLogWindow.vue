@@ -30,6 +30,7 @@
       : gameDataStore.gameData.collectionLogInfo.itemPages.get(props.initialItemId);
   const currentTabName = ref(initialPage?.tab ?? "Bosses");
   const pageIndex = ref(initialPage?.index ?? 0);
+  const pageSearch = ref("");
   const groupHiscores = ref(new Map());
   const hiscoresErrors = ref(new Map());
   const hiscoresError = computed(() => hiscoresErrors.value.get(props.player));
@@ -56,26 +57,34 @@
     return unlockedItems.size;
   });
   const pageDirectory = computed(function getPageDirectory() {
-    return (gameDataStore.gameData.collectionLogInfo?.tabs.get(currentTabName.value) ?? []).map(
-      function buildPageDirectory(page, index) {
-        const unlocked = page.items.filter(function itemIsUnlocked(itemId) {
-          return (collection.value?.get(itemId) ?? 0) > 0;
-        }).length;
+    const search = pageSearch.value.trim().toLowerCase();
+    const tabs = search ? CollectionLog.tabNames : [currentTabName.value];
 
-        return {
-          name: page.name,
-          index,
-          unlocked,
-          total: page.items.length,
-          className:
-            unlocked >= page.items.length
-              ? "collection-log-page-directory-page-all"
-              : unlocked > 0
-                ? "collection-log-page-directory-page-some"
-                : "collection-log-page-directory-page-none",
-        };
-      },
-    );
+    return tabs.flatMap(function buildTabDirectory(tab) {
+      return (gameDataStore.gameData.collectionLogInfo?.tabs.get(tab) ?? [])
+        .map(function buildPageDirectory(page, index) {
+          const unlocked = page.items.filter(function itemIsUnlocked(itemId) {
+            return (collection.value?.get(itemId) ?? 0) > 0;
+          }).length;
+
+          return {
+            name: page.name,
+            tab,
+            index,
+            unlocked,
+            total: page.items.length,
+            className:
+              unlocked >= page.items.length
+                ? "collection-log-page-directory-page-all"
+                : unlocked > 0
+                  ? "collection-log-page-directory-page-some"
+                  : "collection-log-page-directory-page-none",
+          };
+        })
+        .filter(function matchesSearch(page) {
+          return !search || page.name.toLowerCase().includes(search);
+        });
+    });
   });
   const currentPage = computed(function getCurrentPage() {
     const page = gameDataStore.gameData.collectionLogInfo?.tabs.get(currentTabName.value)?.at(pageIndex.value);
@@ -210,10 +219,17 @@
   }
 
   function selectTab(tab) {
+    pageSearch.value = "";
+
     if (tab !== currentTabName.value) {
       pageIndex.value = 0;
       currentTabName.value = tab;
     }
+  }
+
+  function selectPage(page) {
+    currentTabName.value = page.tab;
+    pageIndex.value = page.index;
   }
 
   watch(
@@ -318,19 +334,31 @@
         </button>
       </div>
       <div class="collection-log-tab-container">
-        <div class="collection-log-tab-list">
-          <button
-            v-for="page in pageDirectory"
-            :key="page.name"
-            :class="[
-              'collection-log-page-directory-page',
-              page.className,
-              { 'collection-log-page-active': page.index === pageIndex },
-            ]"
-            @click="pageIndex = page.index"
-          >
-            {{ page.name }}<span>{{ page.unlocked }} / {{ page.total }}</span>
-          </button>
+        <div class="collection-log-directory">
+          <input
+            v-model="pageSearch"
+            type="search"
+            class="collection-log-search"
+            placeholder="Search pages…"
+            aria-label="Search collection log pages"
+          />
+          <div class="collection-log-tab-list">
+            <button
+              v-for="page in pageDirectory"
+              :key="`${page.tab}-${page.index}`"
+              :class="[
+                'collection-log-page-directory-page',
+                page.className,
+                { 'collection-log-page-active': page.tab === currentTabName && page.index === pageIndex },
+              ]"
+              @click="selectPage(page)"
+            >
+              {{ page.name }}<span>{{ page.unlocked }} / {{ page.total }}</span>
+            </button>
+            <p v-if="pageSearch.trim() && !pageDirectory.length" class="collection-log-search-empty">
+              No collection log pages match your search.
+            </p>
+          </div>
         </div>
 
         <div class="collection-log-page-container">

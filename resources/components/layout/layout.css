@@ -327,3 +327,11 @@
     gap: 14px;
   }
 }
+
+@media (pointer: coarse) {
+  .public-header nav > a:not(.men-button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

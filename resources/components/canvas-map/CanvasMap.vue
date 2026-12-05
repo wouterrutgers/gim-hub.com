@@ -10,6 +10,7 @@
 
   const props = defineProps({
     interactive: { type: Boolean, required: true },
+    active: { type: Boolean, default: true },
   });
 
   const groupStore = useGroupStore();
@@ -20,8 +21,18 @@
 
   let pixelRatio = 1;
   let animationFrameHandle;
+  let motionPreference;
+
+  function updateMotionPreference() {
+    if (mapStore.renderer) {
+      mapStore.renderer.reducedMotion = motionPreference.matches;
+      mapStore.renderer.forceRenderNextFrame = true;
+    }
+  }
 
   onMounted(function initializeCanvasMap() {
+    motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    motionPreference.addEventListener("change", updateMotionPreference);
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
     canvas.value.addEventListener("wheel", handleWheel, { passive: false });
@@ -33,6 +44,7 @@
           return;
         }
 
+        mapRenderer.reducedMotion = motionPreference.matches;
         mapStore.setRenderer(mapRenderer);
       },
       function reportRendererError(reason) {
@@ -42,6 +54,7 @@
   });
 
   onBeforeUnmount(function cleanupCanvasMap() {
+    motionPreference.removeEventListener("change", updateMotionPreference);
     window.removeEventListener("resize", resizeCanvas);
     canvas.value?.removeEventListener("wheel", handleWheel);
     window.cancelAnimationFrame(animationFrameHandle);
@@ -50,7 +63,7 @@
   });
 
   function resizeCanvas() {
-    if (!canvas.value) {
+    if (!canvas.value || !props.active) {
       return;
     }
 
@@ -69,12 +82,64 @@
   }
 
   function render() {
-    if (!canvas.value || !mapStore.renderer) {
+    if (!canvas.value || !mapStore.renderer || !props.active) {
       return;
     }
 
     mapStore.renderer.update(createContext());
     animationFrameHandle = window.requestAnimationFrame(render);
+  }
+
+  function resumeRendering() {
+    window.cancelAnimationFrame(animationFrameHandle);
+
+    if (props.active && mapStore.renderer) {
+      mapStore.renderer.lastUpdateTime = performance.now();
+      resizeCanvas();
+      render();
+    }
+  }
+
+  watch(() => props.active, resumeRendering);
+
+  function handleKeyDown(event) {
+    const renderer = mapStore.renderer;
+
+    if (!props.interactive || !renderer || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
+    switch (event.key) {
+      case "ArrowUp":
+        renderer.panMap(0, -1);
+
+        break;
+      case "ArrowDown":
+        renderer.panMap(0, 1);
+
+        break;
+      case "ArrowLeft":
+        renderer.panMap(-1, 0);
+
+        break;
+      case "ArrowRight":
+        renderer.panMap(1, 0);
+
+        break;
+      case "+":
+      case "=":
+        renderer.zoomMap(0.8);
+
+        break;
+      case "-":
+        renderer.zoomMap(1.25);
+
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
   }
 
   function handleWheel(event) {
@@ -155,9 +220,7 @@
       mapRenderer.onVisiblePlaneUpdate = function updateVisiblePlane(value) {
         mapStore.visiblePlane = value;
       };
-      resizeCanvas();
-      window.cancelAnimationFrame(animationFrameHandle);
-      render();
+      resumeRendering();
     },
   );
 </script>
@@ -168,6 +231,12 @@
       id="canvas-map"
       ref="canvas"
       :class="{ dragging: mapStore.dragging, interactive: props.interactive }"
+      :aria-hidden="!props.interactive"
+      :role="props.interactive ? 'application' : undefined"
+      :aria-label="props.interactive ? 'World map' : undefined"
+      :aria-description="props.interactive ? 'Use the arrow keys to pan and plus or minus to zoom.' : undefined"
+      :tabindex="props.interactive ? 0 : undefined"
+      @keydown="handleKeyDown"
       @pointermove="handlePointerMove"
       @pointerdown="handlePointerDown"
       @pointerup="mapStore.renderer?.handlePointerUp($event.pointerId)"

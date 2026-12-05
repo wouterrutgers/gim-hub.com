@@ -1,13 +1,69 @@
 <script setup>
-  import { computed, ref } from "vue";
+  import { computed, onBeforeUnmount, ref } from "vue";
   import { useApiStore } from "../../stores/api";
+  import { useGroupStore } from "../../stores/group";
   import AppLink from "../app-link/AppLink.vue";
   import CachedImage from "../cached-image/CachedImage.vue";
   import "./setup-instructions.css";
 
   const apiStore = useApiStore();
+  const groupStore = useGroupStore();
 
   const tokenVisible = ref(false);
+  const copyStatus = ref("");
+  let copyStatusTimer;
+
+  const syncedMemberCount = computed(function countSyncedMembers() {
+    return [...groupStore.memberStates].filter(function hasSynced([name, state]) {
+      return name !== "@SHARED" && state.lastOnlineAt;
+    }).length;
+  });
+
+  function copyWithSelection(value) {
+    const focusedElement = document.activeElement;
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.readOnly = true;
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.append(field);
+    field.select();
+
+    try {
+      if (!document.execCommand("copy")) {
+        throw new Error("Copy failed");
+      }
+    } finally {
+      field.remove();
+      focusedElement?.focus({ preventScroll: true });
+    }
+  }
+
+  async function copyCredential(key) {
+    window.clearTimeout(copyStatusTimer);
+
+    try {
+      const value = credentials.value[key];
+
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        copyWithSelection(value);
+      }
+
+      copyStatus.value = key === "token" ? "Group token copied." : "Group name copied.";
+    } catch {
+      copyStatus.value = "Could not copy. Select the value to copy it manually.";
+    }
+
+    copyStatusTimer = window.setTimeout(function clearCopyStatus() {
+      copyStatus.value = "";
+    }, 4000);
+  }
+
+  onBeforeUnmount(function clearCopyTimer() {
+    window.clearTimeout(copyStatusTimer);
+  });
 
   const credentials = computed(function getCredentials() {
     return apiStore.credentials;
@@ -22,20 +78,34 @@
         <p>Share these only with your group. Your token cannot be recovered, so save it somewhere safe.</p>
         <div class="setup-block">
           <h4>Group name</h4>
-          <div class="setup-credential rsborder-tiny rsbackground">{{ credentials.name }}</div>
+          <div class="setup-credential-row">
+            <div class="setup-credential rsborder-tiny rsbackground">{{ credentials.name }}</div>
+            <button type="button" class="men-button small" aria-label="Copy group name" @click="copyCredential('name')">
+              Copy
+            </button>
+          </div>
         </div>
 
         <div class="setup-block">
           <h4>Group token</h4>
-          <div class="setup-credential rsborder-tiny rsbackground">
-            <template v-if="tokenVisible">
-              {{ credentials.token }}
-            </template>
-            <template v-else>
-              <button id="setup-credential-hide" @click="tokenVisible = true">Click to show token</button>
-              00000000-0000-0000-0000-000000000000
-            </template>
+          <div class="setup-credential-row">
+            <div class="setup-credential rsborder-tiny rsbackground">
+              <span v-if="tokenVisible">{{ credentials.token }}</span>
+              <span v-else class="setup-token-hidden">Token hidden</span>
+            </div>
+            <button type="button" class="men-button small" @click="tokenVisible = !tokenVisible">
+              {{ tokenVisible ? "Hide token" : "Show token" }}
+            </button>
+            <button
+              type="button"
+              class="men-button small"
+              aria-label="Copy group token"
+              @click="copyCredential('token')"
+            >
+              Copy
+            </button>
           </div>
+          <p class="setup-copy-status" role="status">{{ copyStatus }}</p>
         </div>
       </div>
 
@@ -65,6 +135,13 @@
       </div>
 
       <div v-if="credentials" id="setup-go-to-group">
+        <p v-if="groupStore.loaded" class="setup-connection-status" role="status">
+          {{
+            syncedMemberCount
+              ? `${syncedMemberCount} ${syncedMemberCount === 1 ? "member has" : "members have"} synced with GIM hub.`
+              : "Waiting for the first player to sync. Log in to OSRS with the plugin enabled."
+          }}
+        </p>
         <AppLink href="/group" class="button-primary">Go to your group</AppLink>
       </div>
     </div>

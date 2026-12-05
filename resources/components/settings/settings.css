@@ -11,7 +11,8 @@
   padding: 24px;
   display: flex;
   flex-direction: column;
-  flex: 1 1 380px;
+  box-sizing: border-box;
+  flex: 1 1 340px;
   min-width: 0;
   gap: 16px;
 }
@@ -85,8 +86,8 @@
 
 .group-settings-member-order {
   display: flex;
-  flex-direction: column;
   gap: 0.25rem;
+  padding-block: 8px;
 }
 
 .group-settings-member-color-option img {
@@ -96,20 +97,32 @@
 
 .group-settings-member-title {
   display: flex;
-  gap: 1rem;
-  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 600;
 }
 
-.group-settings-member-title h3 {
-  font-size: 18px;
+.group-settings-member-title::after {
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  margin-inline-start: auto;
+  content: "";
+  transform: rotate(45deg);
+}
+
+.group-settings-member-details[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.group-settings-member-edit {
   display: flex;
-  gap: 0.25em;
-}
-
-.group-settings-member-title h3 img {
-  width: 1em;
-  height: 1em;
-  object-fit: contain;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
 }
 
 .group-settings-member-name {
@@ -128,6 +141,7 @@
 }
 
 .group-settings-member-remove {
+  align-self: flex-end;
   color: var(--invalid) !important;
 }
 
@@ -270,12 +284,19 @@
     padding-block: 12px;
   }
 
-  .group-settings-member-title {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
   .group-settings-member-name-input {
     flex-wrap: wrap;
+  }
+}
+
+@media (pointer: coarse) {
+  .group-settings-member-title,
+  .settings-page-radio-item {
+    min-height: 44px;
+  }
+
+  .group-settings-member-color-option {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

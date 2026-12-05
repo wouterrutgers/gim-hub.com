@@ -11,9 +11,8 @@
       <SkillGraph />
     </section>
     <p class="history-page-settings-notice">
-      Enable "Expand all player rows by default" in
-      <RouterLink to="/group/settings" class="orange-link">settings</RouterLink> to automatically show everyone's skill
-      breakdown.
+      Show everyone's skill breakdown by default in
+      <RouterLink to="/group/settings" class="orange-link">settings</RouterLink>.
     </p>
   </div>
 </template>

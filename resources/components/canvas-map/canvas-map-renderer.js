@@ -182,6 +182,7 @@ export class CanvasMapRenderer {
   playerPositions = new Map();
   getImageUrl;
   interactive = false;
+  reducedMotion = false;
   setInteractive(interactive) {
     if (this.interactive === interactive) {
       return;
@@ -415,6 +416,21 @@ export class CanvasMapRenderer {
 
     this.cursor.accumulatedScroll += amount;
   }
+  panMap(x, y) {
+    this.startFollowingPlayer({ player: undefined });
+    this.cursor.rateSamples = [];
+    this.cursor.accumulatedScroll = 0;
+    this.camera.position = Vec2D.add(this.camera.position, Vec2D.mul(this.camera.zoom * 120, { x, y }));
+    this.forceRenderNextFrame = true;
+  }
+  zoomMap(factor) {
+    if (!this.camera.followPlayer) {
+      this.camera.followingAnimation = undefined;
+    }
+
+    this.camera.zoom = Math.max(this.camera.minZoom, Math.min(this.camera.maxZoom, this.camera.zoom * factor));
+    this.forceRenderNextFrame = true;
+  }
   setPlane(plane) {
     if (plane !== 0 && plane !== 1 && plane !== 2 && plane !== 3) {
       return;
@@ -436,6 +452,7 @@ export class CanvasMapRenderer {
     this.cursor.accumulatedScroll = 0;
 
     if (
+      !this.reducedMotion &&
       this.plane === location.plane &&
       Vec2D.lengthSquared(Vec2D.sub(location.worldPosition, this.camera.position)) <=
         (LOCATION_ANIMATION_DISTANCE_PIXELS * this.camera.zoom) ** 2
@@ -576,7 +593,7 @@ export class CanvasMapRenderer {
       });
     } else if (this.camera.followingAnimation) {
       const { to, from, fromZoom, timeRemainingMS } = this.camera.followingAnimation;
-      const t = 1.0 - timeRemainingMS / FOLLOW_ANIMATION_TIME_MS;
+      const t = this.reducedMotion ? 1 : 1.0 - timeRemainingMS / FOLLOW_ANIMATION_TIME_MS;
       const progress = this.camera.followPlayer ? t : t * t * (3 - 2 * t);
       this.camera.position = Vec2D.lerp({
         t: progress,
@@ -588,10 +605,10 @@ export class CanvasMapRenderer {
         this.camera.zoom = (1 - progress) * fromZoom + progress * LOCATION_ZOOM;
       }
 
-      if (!this.camera.followPlayer && timeRemainingMS === 0) {
+      if (!this.camera.followPlayer && t === 1) {
         this.camera.followingAnimation = undefined;
       }
-    } else {
+    } else if (!this.reducedMotion) {
       const SPEED_THRESHOLD = 0.05;
       const FRICTION_PER_MS = 0.004;
       const velocityAverage = Vec2D.average(this.cursor.rateSamples);
@@ -619,7 +636,7 @@ export class CanvasMapRenderer {
       }
 
       const previousAlpha = region.alpha;
-      region.alpha = Math.min(1, region.alpha + elapsed * REGION_FADE_IN_ALPHA_PER_MS);
+      region.alpha = this.reducedMotion ? 1 : Math.min(1, region.alpha + elapsed * REGION_FADE_IN_ALPHA_PER_MS);
       const alphaChanged = previousAlpha !== region.alpha;
       const regionIsProbablyVisible =
         Vec2D.greaterOrEqualThan(region.position, regionMin) && Vec2D.lessOrEqualThan(region.position, regionMax);

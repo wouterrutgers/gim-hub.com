@@ -67,3 +67,20 @@
     transform: translate(24px, 0);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .loader div {
+    animation: none;
+  }
+
+  .loader div:nth-child(1) {
+    display: none;
+    animation: none;
+  }
+
+  .loader div:nth-child(2),
+  .loader div:nth-child(3),
+  .loader div:nth-child(4) {
+    animation: none;
+  }
+}

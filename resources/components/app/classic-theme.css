@@ -24,12 +24,12 @@
   --elevated: rgb(255 255 255 / 8%);
   --light-border: rgb(255 255 255 / 12%);
   --darken: rgb(0 0 0 / 20%);
-  --invalid: #ee0d0d;
+  --invalid: #ffaaa0;
   --graph-grid-border: rgb(255 255 255 / 5%);
   --orange: hsl(32deg 100% 56%);
   --orange-light: hsl(32deg 100% 90%);
   --yellow: #ff0;
-  --red: #f00;
+  --red: var(--invalid);
   --green: hsl(120deg 87% 40%);
   --green-light: hsl(120deg 87% 90%);
   --rsbackground: var(--classic-texture);

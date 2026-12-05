@@ -10,7 +10,7 @@
 </script>
 
 <template>
-  <div id="canvas-map-coordinates">{{ mapStore.coordinatesLabel }}</div>
+  <div v-if="mapStore.coordinatesLabel" id="canvas-map-coordinates">{{ mapStore.coordinatesLabel }}</div>
   <div id="canvas-map-controls">
     <MapSearch />
     <span class="select-container">
@@ -40,6 +40,8 @@
           'canvas-map-teleport-button',
           { 'canvas-map-selected-teleport-button': position.label === mapStore.followedPlayer },
         ]"
+        type="button"
+        :aria-pressed="position.label === mapStore.followedPlayer"
         @click="mapStore.followPlayer(position.label)"
       >
         {{ position.label }}

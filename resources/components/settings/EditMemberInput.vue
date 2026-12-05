@@ -158,58 +158,65 @@
 
 <template>
   <div class="group-settings-member-section rsborder-tiny">
-    <div class="group-settings-member-title">
-      <h3><PlayerIcon :name="props.member" />{{ props.member }}</h3>
-      <button
-        :disabled="pending"
-        class="group-settings-member-remove men-button small"
-        @click="openModal({ member: props.member, onConfirm: removeMember })"
-      >
-        Remove
-      </button>
-    </div>
+    <details class="group-settings-member-details">
+      <summary class="group-settings-member-title">
+        <PlayerIcon :name="props.member" />
+        <span>{{ props.member }}</span>
+      </summary>
 
-    <div class="group-settings-member-name">
-      <label :for="`edit-member-${props.member}`">New name</label>
-      <div class="group-settings-member-name-input">
-        <input
-          :id="`edit-member-${props.member}`"
-          ref="nameInput"
-          :aria-describedby="errorId"
-          :disabled="pending"
-          :class="errors?.length ? 'invalid' : 'valid'"
-          :value="props.member"
-          maxlength="12"
-          @blur="$event.target.value = $event.target.value.trim()"
-        />
-        <button :disabled="pending" class="men-button small" @click="renameMember">Rename</button>
-      </div>
-      <div v-if="errors?.length" :id="errorId" class="validation-error">
-        <template v-for="(error, index) in errors" :key="error"><br v-if="index > 0" />{{ error }}</template>
-      </div>
-    </div>
+      <div class="group-settings-member-edit">
+        <div class="group-settings-member-name">
+          <label :for="`edit-member-${props.member}`">New name</label>
+          <div class="group-settings-member-name-input">
+            <input
+              :id="`edit-member-${props.member}`"
+              ref="nameInput"
+              :aria-describedby="errorId"
+              :disabled="pending"
+              :class="errors?.length ? 'invalid' : 'valid'"
+              :value="props.member"
+              maxlength="12"
+              @blur="$event.target.value = $event.target.value.trim()"
+            />
+            <button :disabled="pending" class="men-button small" @click="renameMember">Rename</button>
+          </div>
+          <div v-if="errors?.length" :id="errorId" class="validation-error">
+            <template v-for="(error, index) in errors" :key="error"><br v-if="index > 0" />{{ error }}</template>
+          </div>
+        </div>
 
-    <div class="group-settings-member-color">
-      <label>Color</label>
-      <div class="group-settings-member-color-options" role="group" aria-label="Member color">
+        <div class="group-settings-member-color">
+          <label>Color</label>
+          <div class="group-settings-member-color-options" role="group" aria-label="Member color">
+            <button
+              v-for="hue in memberColorHues"
+              :key="hue"
+              :class="[
+                'group-settings-member-color-option',
+                { selected: hueDegrees === hue, taken: colorIsTaken(hue) },
+              ]"
+              :aria-pressed="hueDegrees === hue"
+              @click="updateColor(hue)"
+            >
+              <CachedImage
+                :alt="`Player icon for ${props.member}`"
+                src="/ui/player-icon.webp"
+                :style="{ filter: `hue-rotate(${hue}deg) saturate(100%)` }"
+                width="12"
+                height="15"
+              />
+            </button>
+          </div>
+        </div>
         <button
-          v-for="hue in memberColorHues"
-          :key="hue"
-          :class="['group-settings-member-color-option', { selected: hueDegrees === hue, taken: colorIsTaken(hue) }]"
-          :aria-pressed="hueDegrees === hue"
-          @click="updateColor(hue)"
+          :disabled="pending"
+          class="group-settings-member-remove men-button small"
+          @click="openModal({ member: props.member, onConfirm: removeMember })"
         >
-          <CachedImage
-            :alt="`Player icon for ${props.member}`"
-            src="/ui/player-icon.webp"
-            :style="{ filter: `hue-rotate(${hue}deg) saturate(100%)` }"
-            width="12"
-            height="15"
-          />
+          Remove
         </button>
       </div>
-    </div>
-
+    </details>
     <div v-if="pending" class="group-settings-pending-overlay"><LoadingScreen /></div>
     <Modal :open="modalOpen" :component="RemoveConfirmationWindow" :component-props="modalProps" @close="closeModal" />
   </div>

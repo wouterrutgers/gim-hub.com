@@ -72,7 +72,7 @@ button.player-panel-tab-active {
 
 .player-panel .player-stats-local-time {
   color: var(--muted);
-  font: 10px var(--font-body);
+  font: 12px var(--font-body);
 }
 
 .player-panel .player-stats-status {
@@ -80,7 +80,7 @@ button.player-panel-tab-active {
   padding-inline: 12px;
   margin-bottom: 4px;
   color: var(--muted);
-  font: 11px var(--font-body);
+  font: 12px var(--font-body);
 }
 
 .player-panel .player-stats-hitpoints,
@@ -113,7 +113,7 @@ button.player-panel-tab-active {
 
 @media (pointer: coarse) {
   .player-panel-minibar button {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 

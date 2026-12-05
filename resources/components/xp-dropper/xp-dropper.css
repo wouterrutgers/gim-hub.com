@@ -44,3 +44,36 @@
   animation-fill-mode: forwards;
   animation-timing-function: linear;
 }
+
+@keyframes xp-drop-stationary {
+  0%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-dropper-drop-cluster {
+    top: auto;
+    bottom: 4px;
+    display: none;
+    height: auto;
+    max-height: calc(100% - 8px);
+    padding: 4px 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--surface);
+    color: var(--text);
+    animation-name: xp-drop-stationary;
+    animation-duration: 4s;
+  }
+
+  .xp-dropper-drop-cluster:last-child {
+    display: block;
+  }
+}

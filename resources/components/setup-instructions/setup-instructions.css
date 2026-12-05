@@ -56,7 +56,9 @@
 
 #setup-go-to-group {
   display: flex;
-  justify-content: flex-start;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   margin-top: 28px;
 }
 
@@ -69,21 +71,30 @@
   overflow-wrap: anywhere;
 }
 
-#setup-credential-hide {
+.setup-credential-row {
   display: flex;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
   width: 100%;
-  background: var(--surface-sunken);
-  color: var(--orange);
-  border-radius: inherit;
 }
 
-#setup-credential-hide:hover {
-  background: var(--surface-raised);
+.setup-credential-row .setup-credential {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.setup-token-hidden {
+  color: var(--muted);
+}
+
+.setup-copy-status {
+  min-height: 1.7em;
+}
+
+.setup-connection-status {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 @media (width <= 767px) {

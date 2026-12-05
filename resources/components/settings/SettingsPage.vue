@@ -145,57 +145,6 @@
     </div>
 
     <div class="group-settings-container rsborder rsbackground">
-      <h2>Your members</h2>
-      <p class="settings-description">Display names must match your members' exact names in OSRS.</p>
-      <div v-for="(member, index) in members" :key="`edit-member-${member}`" class="group-settings-member-row">
-        <EditMemberInput :member="member" />
-        <div class="group-settings-member-order" role="group" :aria-label="`Order ${member}`">
-          <button
-            class="men-button small"
-            :disabled="index === 0 || pendingReorder"
-            :aria-label="`Move ${member} up`"
-            @click="moveMember(index, -1)"
-          >
-            <span class="chevron chevron-up" aria-hidden="true" />
-          </button>
-          <button
-            class="men-button small"
-            :disabled="index === members.length - 1 || pendingReorder"
-            :aria-label="`Move ${member} down`"
-            @click="moveMember(index, 1)"
-          >
-            <span class="chevron" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <div v-if="reorderError" role="alert" class="validation-error">{{ reorderError }}</div>
-
-      <div v-if="members.length < MEMBER_COUNT_MAX" class="group-settings-member-section rsborder-tiny">
-        <div class="group-settings-member-name">
-          <label for="add-member-input">Name for new member</label>
-          <div class="group-settings-member-name-input">
-            <input
-              id="add-member-input"
-              ref="addMemberInput"
-              aria-describedby="add-member-errors"
-              :disabled="pendingAddMember"
-              :class="addMemberErrors?.length ? 'invalid' : 'valid'"
-              maxlength="12"
-              @blur="$event.target.value = $event.target.value.trim()"
-            />
-            <button :disabled="pendingAddMember" class="edit-member__add men-button small" @click="addMember">
-              Add member
-            </button>
-          </div>
-        </div>
-        <div v-if="addMemberErrors?.length" id="add-member-errors" class="validation-error">
-          <template v-for="(error, index) in addMemberErrors" :key="error"><br v-if="index > 0" />{{ error }}</template>
-        </div>
-        <div v-if="pendingAddMember" class="group-settings-pending-overlay"><LoadingScreen /></div>
-      </div>
-    </div>
-
-    <div class="group-settings-container rsborder rsbackground">
       <h2>Your preferences</h2>
       <fieldset>
         <legend>Player panels</legend>
@@ -296,6 +245,59 @@
           </div>
         </div>
       </fieldset>
+    </div>
+
+    <div class="group-settings-container rsborder rsbackground">
+      <h2>Group administration</h2>
+      <p class="settings-description">
+        Changes apply to everyone in the group. Names must match your members’ exact names in OSRS.
+      </p>
+      <div v-for="(member, index) in members" :key="`edit-member-${member}`" class="group-settings-member-row">
+        <EditMemberInput :member="member" />
+        <div class="group-settings-member-order" role="group" :aria-label="`Order ${member}`">
+          <button
+            class="men-button small"
+            :disabled="index === 0 || pendingReorder"
+            :aria-label="`Move ${member} up`"
+            @click="moveMember(index, -1)"
+          >
+            <span class="chevron chevron-up" aria-hidden="true" />
+          </button>
+          <button
+            class="men-button small"
+            :disabled="index === members.length - 1 || pendingReorder"
+            :aria-label="`Move ${member} down`"
+            @click="moveMember(index, 1)"
+          >
+            <span class="chevron" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div v-if="reorderError" role="alert" class="validation-error">{{ reorderError }}</div>
+
+      <div v-if="members.length < MEMBER_COUNT_MAX" class="group-settings-member-section rsborder-tiny">
+        <div class="group-settings-member-name">
+          <label for="add-member-input">Name for new member</label>
+          <div class="group-settings-member-name-input">
+            <input
+              id="add-member-input"
+              ref="addMemberInput"
+              aria-describedby="add-member-errors"
+              :disabled="pendingAddMember"
+              :class="addMemberErrors?.length ? 'invalid' : 'valid'"
+              maxlength="12"
+              @blur="$event.target.value = $event.target.value.trim()"
+            />
+            <button :disabled="pendingAddMember" class="edit-member__add men-button small" @click="addMember">
+              Add member
+            </button>
+          </div>
+        </div>
+        <div v-if="addMemberErrors?.length" id="add-member-errors" class="validation-error">
+          <template v-for="(error, index) in addMemberErrors" :key="error"><br v-if="index > 0" />{{ error }}</template>
+        </div>
+        <div v-if="pendingAddMember" class="group-settings-pending-overlay"><LoadingScreen /></div>
+      </div>
     </div>
   </div>
 </template>

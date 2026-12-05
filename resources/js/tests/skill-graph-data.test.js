@@ -376,10 +376,7 @@ it("loads and switches presets using server ranges when the browser clock is ahe
   await vi.advanceTimersByTimeAsync(0);
   await nextTick();
 
-  expect(Object.fromEntries(new URL(fetch.mock.calls.at(-1)[0], "https://example.test").searchParams)).toEqual({
-    start: "2026-09-06T13:00:00.000Z",
-    end: "2026-09-07T13:00:00.000Z",
-  });
+  expect(new URL(fetch.mock.calls.at(-1)[0], "https://example.test").search).toBe("?period=Day");
   expect(container.querySelector('[aria-label="Next period"]').disabled).toBe(true);
 
   [...container.querySelectorAll("#skill-graph-presets button")]

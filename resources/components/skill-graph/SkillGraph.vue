@@ -20,6 +20,7 @@
 
   ChartJS.register(TimeScale, LinearScale, PointElement, LineElement, Tooltip);
 
+  const REFRESH_INTERVAL = 300_000;
   const skillFilteringOptions = ["Overall", ...skills];
   const historyPresets = {
     Day: "24 hours",
@@ -43,6 +44,7 @@
   const loading = ref(false);
   const error = ref(false);
   let requestSequence = 0;
+  let refreshTimeout;
 
   const memberChartData = computed(function buildMemberChartData() {
     const members = [];
@@ -159,9 +161,10 @@
 
   function invalidateRequest() {
     requestSequence += 1;
+    window.clearTimeout(refreshTimeout);
   }
 
-  async function requestRange(requestedRange) {
+  async function requestRange(requestedRange, background = false) {
     invalidateRequest();
 
     if (!apiStore.client) {
@@ -169,8 +172,11 @@
     }
 
     const sequence = requestSequence;
-    loading.value = true;
-    error.value = false;
+
+    if (!background) {
+      loading.value = true;
+      error.value = false;
+    }
 
     if (!requestedRange.period) {
       range.value = requestedRange;
@@ -192,11 +198,20 @@
     } catch (reason) {
       if (sequence === requestSequence) {
         console.error("Unable to load skill history", reason);
-        error.value = true;
+
+        if (!background) {
+          error.value = true;
+        }
       }
     } finally {
       if (sequence === requestSequence) {
         loading.value = false;
+
+        if (requestedRange.period && !error.value) {
+          refreshTimeout = window.setTimeout(function refreshHistory() {
+            requestRange(requestedRange, true);
+          }, REFRESH_INTERVAL);
+        }
       }
     }
   }
@@ -213,6 +228,13 @@
       latest.value.getTime() - duration,
       Math.max(history.value.earliest.getTime(), range.value.start.getTime() + direction * duration),
     );
+
+    if (direction > 0 && start + duration === latest.value.getTime()) {
+      selectPreset(lastPreset.value);
+
+      return;
+    }
+
     activePreset.value = undefined;
     requestRange({ start: new Date(start), end: new Date(start + duration) });
   }

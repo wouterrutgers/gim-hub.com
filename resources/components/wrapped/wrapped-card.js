@@ -81,6 +81,11 @@ export async function makeWrappedCard({
     context.fillText(value, x, y, maxWidth);
   }
 
+  function writeAtBottom(value, x, bottom, font, color, maxWidth) {
+    context.font = font;
+    write(value, x, bottom - context.measureText(value).actualBoundingBoxDescent, font, color, maxWidth);
+  }
+
   context.fillStyle = field;
   context.fillRect(0, 0, 1080, 1350);
   context.fillStyle = panel;
@@ -99,16 +104,16 @@ export async function makeWrappedCard({
   write(isDemo ? "GIM Hub Wrapped / Demo" : "GIM Hub Wrapped", 94, 129, "32px Arial", gold);
   write(period, 94, 179, "29px Arial", muted);
   write(groupName, 94, 337, "bold 83px Georgia", text, 892);
-  write(compact(recap.experience), 88, 540, "160px Georgia", gold, 892);
-  write("XP gained", 94, 592, "33px Arial", muted);
+  writeAtBottom(compact(recap.experience), 88, 528, "160px Georgia", gold, 892);
+  write("XP gained", 94, 572, "33px Arial", muted);
 
-  write(number(recap.levels), 94, 694, "58px Georgia", text);
+  writeAtBottom(number(recap.levels), 94, 694, "58px Georgia", text);
   write("Levels gained", 94, 737, "30px Arial", muted);
-  write(number(recap.ninetynines), 398, 694, "58px Georgia", text);
+  writeAtBottom(number(recap.ninetynines), 398, 694, "58px Georgia", text);
   write("New 99s", 398, 737, "30px Arial", muted);
 
   if (collectionAvailable) {
-    write(number(recap.collection.unique), 657, 694, "58px Georgia", text);
+    writeAtBottom(number(recap.collection.unique), 657, 694, "58px Georgia", text);
     write("Lifetime log items", 657, 737, "30px Arial", muted);
   }
 

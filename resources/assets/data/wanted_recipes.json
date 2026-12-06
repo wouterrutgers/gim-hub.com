@@ -59953,6 +59953,18 @@
       "page": "Graceful boots (Hallowed)"
     }
   ],
+  "24774": [
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
+          "itemId": 1919,
+          "quantity": 1
+        }
+      ],
+      "label": "Fountain (Darkmeyer)"
+    }
+  ],
   "24780": [
     {
       "quantity": 1,

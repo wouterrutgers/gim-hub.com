@@ -36,6 +36,14 @@
   color: var(--green);
 }
 
+:root:not(.classic-mode) .player-quests-finished {
+  color: #00521c;
+}
+
+:root:is(.dark-mode, .browntown-mode):not(.classic-mode) .player-quests-finished {
+  color: #8ef29a;
+}
+
 .player-quests-difficulty-icon {
   margin-right: 8px;
 }

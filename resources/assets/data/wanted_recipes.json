@@ -11338,6 +11338,18 @@
       "label": "Brewery, Cooking 19"
     }
   ],
+  "1917": [
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
+          "itemId": 1919,
+          "quantity": 1
+        }
+      ],
+      "label": "Barrel (beer)"
+    }
+  ],
   "1919": [
     {
       "quantity": 1,
@@ -17222,6 +17234,18 @@
         }
       ],
       "label": "Cooking range (The Fremennik Trials)"
+    }
+  ],
+  "3803": [
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
+          "itemId": 3805,
+          "quantity": 1
+        }
+      ],
+      "label": "Barrel (beer)"
     }
   ],
   "3853": [

@@ -243,6 +243,47 @@
   color: var(--green);
 }
 
+.banked-member-results {
+  padding: 12px clamp(12px, 3cqi, 25px);
+  border-block-start: 1px solid var(--light-border);
+}
+
+.banked-projection-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.banked-projections {
+  inline-size: 100%;
+  margin-block: 4px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.banked-projections th,
+.banked-projections td {
+  padding-block: 5px;
+}
+
+.banked-projections th {
+  padding-inline-end: 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.banked-projections td {
+  text-align: end;
+}
+
+.banked-projections small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
 .banked-training-options {
   display: grid;
   justify-items: start;
@@ -270,6 +311,7 @@
 }
 
 .banked-prayer-selectors .banked-experience-caption,
+.banked-training-gear .banked-experience-caption,
 .banked-outfit-pieces {
   flex-basis: 100%;
 }
@@ -281,6 +323,10 @@
   min-block-size: var(--banked-control-size);
   font-weight: bold;
   cursor: pointer;
+}
+
+.banked-projection-header .banked-training-checkbox {
+  min-block-size: 44px;
 }
 
 .banked-calculation-options {
@@ -614,6 +660,11 @@
 }
 
 @container banked-training (inline-size < 30rem) {
+  .banked-training-gear > button,
+  .banked-outfit-pieces {
+    order: 1;
+  }
+
   .banked-training-score:has(.banked-training-level) {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -676,4 +727,11 @@
   .banked-number-field input {
     font-size: max(1rem, 1em);
   }
+}
+
+:root.classic-mode .banked-training-gear input:indeterminate {
+  background-image: linear-gradient(var(--orange), var(--orange)), url("../../assets/ui/checkbox.png");
+  background-size:
+    8px 2px,
+    contain;
 }

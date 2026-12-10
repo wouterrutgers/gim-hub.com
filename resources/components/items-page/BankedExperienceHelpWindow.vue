@@ -18,7 +18,8 @@
       <ol class="banked-help-instructions">
         <li>
           <strong>Choose supplies and a skill.</strong> Under <strong>Supplies</strong>, pick the group or a player.
-          Selecting a player shows the level they could reach.
+          Group supplies let you compare the XP and level each member could reach. Selecting a player uses their own
+          supplies.
         </li>
         <li>
           <strong>Pick a method.</strong> If a material has several methods, leave it on <strong>Automatic</strong> or
@@ -31,8 +32,10 @@
         </li>
       </ol>
       <p class="banked-help-note">
-        Each skill is estimated separately, so supplies can appear in several plans. Group estimates combine supplies
-        and assume the required levels. All estimates assume access to quests, locations, and tools.
+        Each skill is estimated separately, so supplies can appear in several plans. The group total assumes the
+        required levels. Member projections use outfit pieces found in each player’s synced storage or equipment. With
+        <strong>Respect level requirements</strong> enabled, only methods unlocked at the player’s starting levels
+        count. All estimates assume access to quests, locations, and tools.
       </p>
     </div>
   </section>

@@ -1,7 +1,12 @@
 import { expect, it } from "vite-plus/test";
 import { aliases, recipes } from "../../assets/data/banked_experience.json";
 import { bankedSupplies, calculateSkillExperience } from "../../game/banked-experience";
-import { applyTrainingOptions } from "../../game/banked-experience-options";
+import {
+  applyTrainingOptions,
+  configureSkillRecipes,
+  detectedOutfit,
+  memberTrainingOptions,
+} from "../../game/banked-experience-options";
 
 it("estimates separate uses for the same logs and optionally includes the bows made during fletching", function sharedLogs() {
   const stock = new Map([
@@ -282,4 +287,49 @@ it("uses banked cores and reserves enough sunstone for each golem", function gol
 
   expect(calculateSkillExperience(furs, recipes.Crafting).total).toBe(0);
   expect(calculateSkillExperience(supplies, recipes.Crafting).total).toBe(5530);
+});
+
+it("projects the same shared logs with each member's own levels and outfit", function memberFiremaking() {
+  const items = new Map([
+    [1513, new Map([["@SHARED", { Bank: 10 }]])],
+    [
+      20704,
+      new Map([
+        ["Alice", { "Costume Room": 1 }],
+        ["Bob", { Bank: 0 }],
+      ]),
+    ],
+  ]);
+  const supplies = bankedSupplies(items);
+  const options = { gear: ["Firemaking"] };
+
+  function projectedGain(name, level) {
+    const memberOptions = memberTrainingOptions("Firemaking", items, name, options);
+    const methods = configureSkillRecipes("Firemaking", recipes.Firemaking, memberOptions);
+
+    return calculateSkillExperience(supplies, methods, { level }).total;
+  }
+
+  expect(projectedGain("Alice", 75)).toBe(3062);
+  expect(projectedGain("Bob", 75)).toBe(3038);
+  expect(projectedGain("Alice", 74)).toBe(0);
+});
+
+it("counts a group outfit slot only when every member has a detected variant", function groupOutfit() {
+  const items = new Map([
+    [13646, new Map([["Alice", { Equipment: 1 }]])],
+    [21254, new Map([["Bob", { "Costume Room": 1 }]])],
+    [
+      13644,
+      new Map([
+        ["Alice", { Bank: 1 }],
+        ["Bob", { Bank: 0 }],
+      ]),
+    ],
+    [13642, new Map([["@SHARED", { Bank: 1 }]])],
+  ]);
+
+  expect(detectedOutfit("Farming", items, ["Alice", "Bob"])).toEqual(["Headwear"]);
+  expect(detectedOutfit("Farming", items, ["Alice"])).toEqual(["Headwear", "Boots"]);
+  expect(detectedOutfit("Farming", items, ["Alice", "Bob", "Cara"])).toEqual([]);
 });

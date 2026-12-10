@@ -2,12 +2,21 @@
   import { computed, nextTick, reactive, ref, shallowRef, watch } from "vue";
   import { fetchVersionedData } from "../../api/fetch-versioned-data";
   import { useLocalStorage } from "../../composables/local-storage";
-  import { applyTrainingOptions, outfitPieces, trainingGear } from "../../game/banked-experience-options";
+  import {
+    applyTrainingOptions,
+    configureSkillRecipes,
+    detectedOutfit,
+    memberTrainingOptions,
+    outfitPieces,
+    trainingGear,
+  } from "../../game/banked-experience-options";
   import { bankedSupplies, calculateSkillExperience } from "../../game/banked-experience";
   import { composeItemIconHref } from "../../game/items";
   import { decomposeExperience, skillIcons, skills } from "../../game/skill";
+  import { useApiStore } from "../../stores/api";
   import { useGameDataStore } from "../../stores/game-data";
   import { useGroupStore, useMemberSkills } from "../../stores/group";
+  import { useSettingsStore } from "../../stores/settings";
   import CachedImage from "../cached-image/CachedImage.vue";
   import Modal from "../modal/Modal.vue";
   import { useModal } from "../modal/use-modal";
@@ -15,7 +24,9 @@
   import BankedTrainingMaterial from "./BankedTrainingMaterial.vue";
   import "./banked-experience.css";
 
+  const apiStore = useApiStore();
   const groupStore = useGroupStore();
+  const settingsStore = useSettingsStore();
   const gameDataStore = useGameDataStore();
   const catalogue = shallowRef();
   const loadFailed = ref(false);
@@ -67,10 +78,15 @@
     defaultValue: 0,
     validator: (value) => (/^\d{1,2}$/.test(value) ? Number(value) : undefined),
   });
-  const [outfits, setOutfits] = useLocalStorage({
-    key: "banked-experience-outfits",
+  const [outfitOverrides, setOutfitOverrides] = useLocalStorage({
+    key: "banked-experience-outfit-overrides",
     defaultValue: {},
-    validator: readSavedSelections,
+    validator: (value) =>
+      readSavedSelections(
+        value,
+        (key, pieces) =>
+          Array.isArray(pieces) && pieces.every((name) => outfitPieces.some((piece) => piece.name === name)),
+      ),
   });
   const [ignored, setIgnored] = useLocalStorage({
     key: "banked-experience-excluded-materials",
@@ -80,48 +96,69 @@
   const excluded = computed(() =>
     Object.fromEntries(Object.entries(ignored.value).map(([skill, ids]) => [skill, new Set(ids)])),
   );
-  const trainingCatalogue = computed(function configureTrainingCatalogue() {
-    return (
-      catalogue.value &&
-      applyTrainingOptions(catalogue.value.recipes, {
-        altar: altar.value,
-        zealotPieces: zealotPieces.value,
-        gear: gear.value,
-        outfits: outfits.value,
-        demonicOffering: demonicOffering.value,
-      })
-    );
-  });
-
   const memberNames = computed(() => [...groupStore.memberNames].filter((name) => name !== "@SHARED"));
   const member = computed(() => (memberNames.value.includes(selectedMember.value) ? selectedMember.value : ""));
+  function outfitKey(skill) {
+    return JSON.stringify([apiStore.isDemo, apiStore.credentials?.name, member.value || null, skill]);
+  }
+
+  const outfits = computed(function selectedSupplyOutfits() {
+    const members = member.value ? [member.value] : memberNames.value;
+
+    return Object.fromEntries(
+      Object.entries(trainingGear)
+        .filter(([, option]) => option.outfit)
+        .map(([skill]) => [
+          skill,
+          outfitOverrides.value[outfitKey(skill)] ?? detectedOutfit(skill, groupStore.items, members),
+        ]),
+    );
+  });
+  const trainingOptions = computed(() => ({
+    altar: altar.value,
+    zealotPieces: zealotPieces.value,
+    gear: gear.value,
+    outfits: outfits.value,
+    demonicOffering: demonicOffering.value,
+  }));
+  const trainingCatalogue = computed(
+    () => catalogue.value && applyTrainingOptions(catalogue.value.recipes, trainingOptions.value),
+  );
+
   const memberSkills = useMemberSkills(() => member.value);
   const supplies = computed(() => bankedSupplies(groupStore.items, member.value, catalogue.value?.aliases));
-  const memberLevels = computed(() =>
-    Object.fromEntries(
-      Object.entries(memberSkills.value ?? {}).map(([skill, experience]) => [
+  function skillLevels(experienceBySkill) {
+    return Object.fromEntries(
+      Object.entries(experienceBySkill ?? {}).map(([skill, experience]) => [
         skill,
         decomposeExperience(experience).levelReal,
       ]),
-    ),
-  );
+    );
+  }
+
+  function estimateSkill(skill, methods, levels, temporaryBoost) {
+    return calculateSkillExperience(supplies.value, methods, {
+      choices: choices.get(skill),
+      level: levels?.[skill],
+      levels,
+      boost: temporaryBoost,
+      plankMethod: plankMethod.value,
+      includeOutputs: includeOutputs.value,
+      excluded: excluded.value[skill],
+    });
+  }
+
   const estimates = computed(function calculateEstimates() {
     if (!groupStore.loaded || !trainingCatalogue.value) {
       return [];
     }
 
-    return Object.entries(trainingCatalogue.value).map(function estimateSkill([skill, methods]) {
+    const levels = respectLevels.value && memberSkills.value ? skillLevels(memberSkills.value) : undefined;
+
+    return Object.entries(trainingCatalogue.value).map(function estimateSelectedSupplies([skill, methods]) {
       const currentExperience = memberSkills.value?.[skill];
       const current = currentExperience === undefined ? undefined : decomposeExperience(currentExperience);
-      const estimate = calculateSkillExperience(supplies.value, methods, {
-        choices: choices.get(skill),
-        level: respectLevels.value ? current?.levelReal : undefined,
-        levels: respectLevels.value ? memberLevels.value : undefined,
-        boost: boost.value,
-        plankMethod: plankMethod.value,
-        includeOutputs: includeOutputs.value,
-        excluded: excluded.value[skill],
-      });
+      const estimate = estimateSkill(skill, methods, levels, boost.value);
 
       return {
         skill,
@@ -133,15 +170,43 @@
     });
   });
   const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
+  const memberProjections = computed(function projectGroupSupplies() {
+    if (member.value || !selectedSkill.value) {
+      return [];
+    }
+
+    const { skill } = selectedSkill.value;
+    const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
+
+    return memberNames.value.map(function projectMember(name) {
+      const experienceBySkill = groupStore.memberStates.get(name)?.skills;
+      const currentXp = experienceBySkill?.[skill];
+
+      if (currentXp === undefined) {
+        return { name };
+      }
+
+      const options = memberTrainingOptions(skill, groupStore.items, name, trainingOptions.value);
+      const methods = configureSkillRecipes(skill, catalogue.value.recipes[skill], options);
+      const levels = respectLevels.value ? skillLevels(experienceBySkill) : undefined;
+      const { total } = estimateSkill(skill, methods, levels, 0);
+      const projectedXp = Math.min(200_000_000, Math.floor(currentXp + total));
+
+      return {
+        name,
+        currentXp,
+        currentLevel: decomposeExperience(currentXp)[levelKey],
+        projectedXp,
+        projectedLevel: decomposeExperience(projectedXp)[levelKey],
+      };
+    });
+  });
   const hasExcludedMaterials = computed(() => Boolean(excluded.value[selectedSkill.value?.skill]?.size));
   const hasIncludedMaterials = computed(() => selectedSkill.value?.rows.some(({ excluded }) => !excluded));
   const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
 
-  const activeOutfit = computed(function selectedOutfit() {
-    const skill = selectedSkill.value?.skill;
-
-    return outfits.value[skill] ?? (gear.value.includes(skill) ? outfitPieces.map(({ name }) => name) : []);
-  });
+  const activeOutfit = computed(() => outfits.value[selectedSkill.value?.skill] ?? []);
+  const customOutfit = computed(() => Object.hasOwn(outfitOverrides.value, outfitKey(selectedSkill.value?.skill)));
 
   watch(estimates, function selectInitialSkill(availableSkills) {
     if (!availableSkills.length || selectedSkill.value) {
@@ -220,12 +285,19 @@
     announcement.value = `${methodSummary}${experienceFormat.format(Math.floor(total))} banked XP in ${skill}.`;
   }
 
+  function changeProjectionRequirements(event) {
+    setRespectLevels(event.target.checked);
+    announcement.value = respectLevels.value
+      ? "Member projections updated using current levels."
+      : "Member projections updated without level requirements.";
+  }
+
   function updateTrainingOption(setValue, value) {
     setValue(value);
     announceTrainingTotal();
   }
 
-  function readSavedSelections(value) {
+  function readSavedSelections(value, valid = (skill, entries) => skills.includes(skill) && Array.isArray(entries)) {
     if (!value) {
       return undefined;
     }
@@ -233,9 +305,7 @@
     try {
       const parsed = JSON.parse(value);
 
-      return Object.fromEntries(
-        Object.entries(parsed).filter(([skill, entries]) => skills.includes(skill) && Array.isArray(entries)),
-      );
+      return Object.fromEntries(Object.entries(parsed).filter(([key, entries]) => valid(key, entries)));
     } catch {
       return undefined;
     }
@@ -255,7 +325,16 @@
   }
 
   function saveOutfit(pieces) {
-    updateTrainingOption(setOutfits, JSON.stringify({ ...outfits.value, [selectedSkill.value.skill]: pieces }));
+    const overrides = { ...outfitOverrides.value };
+    const key = outfitKey(selectedSkill.value.skill);
+
+    if (pieces === undefined) {
+      delete overrides[key];
+    } else {
+      overrides[key] = pieces;
+    }
+
+    updateTrainingOption(setOutfitOverrides, JSON.stringify(overrides));
   }
 
   function changeOutfitPiece(name) {
@@ -399,6 +478,57 @@
                 </span>
               </div>
             </div>
+            <section
+              v-if="memberProjections.length"
+              class="banked-member-results"
+              aria-labelledby="banked-projections-heading"
+            >
+              <header class="banked-projection-header">
+                <div>
+                  <h4 id="banked-projections-heading">Member projections</h4>
+                  <p class="banked-experience-caption">
+                    Each player uses the full group supply<span v-if="activeGear?.outfit">
+                      with their own synced outfit</span
+                    >.
+                  </p>
+                </div>
+                <label class="banked-training-checkbox">
+                  <input type="checkbox" :checked="respectLevels" @change="changeProjectionRequirements" />
+                  Respect level requirements
+                </label>
+              </header>
+              <table class="banked-projections" aria-labelledby="banked-projections-heading">
+                <thead class="banked-visually-hidden">
+                  <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Current and projected level and XP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in memberProjections" :key="row.name">
+                    <th scope="row">{{ row.name }}</th>
+                    <td v-if="row.currentXp === undefined">Waiting for skill data</td>
+                    <td v-else>
+                      <template v-if="row.projectedLevel > row.currentLevel">
+                        {{ row.currentLevel }} →
+                        <strong class="banked-projected-level">
+                          {{ row.projectedLevel }} (+{{ row.projectedLevel - row.currentLevel }}
+                          {{ row.projectedLevel - row.currentLevel === 1 ? "level" : "levels" }})
+                        </strong>
+                      </template>
+                      <template v-else>Level {{ row.currentLevel }} · Unchanged</template>
+                      <small
+                        >{{ experienceFormat.format(row.currentXp) }} →
+                        {{ experienceFormat.format(row.projectedXp) }} XP</small
+                      >
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-if="memberProjections.some((row) => row.projectedLevel > 99)" class="banked-experience-caption">
+                Levels above 99 are virtual.
+              </p>
+            </section>
             <div
               v-if="selectedSkill.skill === 'Prayer' || activeGear || selectedSkill.level !== undefined"
               class="banked-training-options"
@@ -476,16 +606,33 @@
                         ? activeOutfit.length === outfitPieces.length
                         : gear.includes(selectedSkill.skill)
                     "
+                    :indeterminate="
+                      activeGear.outfit && activeOutfit.length > 0 && activeOutfit.length < outfitPieces.length
+                    "
                     aria-describedby="banked-training-gear-help"
                     @change="changeGear"
                   />
-                  {{ activeGear.label }}
+                  {{ activeGear.label }}<template v-if="activeGear.outfit && !member"> for group estimate</template>
                 </label>
+                <button
+                  v-if="activeGear.outfit && customOutfit"
+                  type="button"
+                  class="men-button small"
+                  @click="saveOutfit()"
+                >
+                  Use synced gear
+                </button>
                 <p id="banked-training-gear-help" class="banked-experience-caption">
+                  <template v-if="activeGear.outfit && !customOutfit">
+                    <template v-if="!member && !activeOutfit.length">No pieces confirmed for every member.</template>
+                    <template v-else-if="!member">Using pieces detected for every member.</template>
+                    <template v-else-if="!activeOutfit.length">No pieces detected for {{ member }}.</template>
+                    <template v-else>Using pieces detected for {{ member }}.</template>
+                  </template>
                   {{ activeGear.help }}
                 </p>
                 <details v-if="activeGear.outfit" class="banked-outfit-pieces">
-                  <summary>Outfit pieces</summary>
+                  <summary>Outfit pieces ({{ activeOutfit.length }} of {{ outfitPieces.length }} applied)</summary>
                   <div>
                     <label v-for="piece in outfitPieces" :key="piece.name" class="banked-training-checkbox">
                       <input
@@ -504,7 +651,7 @@
                   :checked="respectLevels"
                   @change="updateTrainingOption(setRespectLevels, $event.target.checked)"
                 />
-                Respect current level
+                Respect level requirements
               </label>
             </div>
             <details class="banked-calculation-options">

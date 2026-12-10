@@ -99,55 +99,100 @@ function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering })
   return recipe;
 }
 
-export function applyTrainingOptions(
-  catalogue,
+const memberGearIds = {
+  Construction: [[24872], [24874], [24876], [24878]],
+  Farming: [
+    [13646, 13647, 21253, 21254],
+    [13642, 13643],
+    [13640, 13641],
+    [13644, 13645],
+  ],
+  Firemaking: [[20708], [20704], [20706], [20710]],
+  Prayer: [[25438], [25434], [25436], [25440]],
+  Smithing: [[776]],
+};
+
+function confirmedGearSlots(skill, items, members) {
+  return memberGearIds[skill].map(
+    (ids) =>
+      members.length > 0 &&
+      members.every((member) =>
+        ids.some((id) => Object.values(items.get(id)?.get(member) ?? {}).some((quantity) => quantity > 0)),
+      ),
+  );
+}
+
+export function detectedOutfit(skill, items, members) {
+  const slots = confirmedGearSlots(skill, items, members);
+
+  return outfitPieces.filter((piece, index) => slots[index]).map(({ name }) => name);
+}
+
+export function memberTrainingOptions(skill, items, member, options) {
+  if (trainingGear[skill]?.outfit) {
+    return { ...options, outfits: { [skill]: detectedOutfit(skill, items, [member]) } };
+  }
+
+  if (skill === "Prayer") {
+    return { ...options, zealotPieces: confirmedGearSlots(skill, items, [member]).filter(Boolean).length };
+  }
+
+  if (skill === "Smithing") {
+    return { ...options, gear: confirmedGearSlots(skill, items, [member])[0] ? [skill] : [] };
+  }
+
+  return options;
+}
+
+export function applyTrainingOptions(catalogue, options) {
+  return Object.fromEntries(
+    Object.entries(catalogue).map(([skill, recipes]) => [skill, configureSkillRecipes(skill, recipes, options)]),
+  );
+}
+
+export function configureSkillRecipes(
+  skill,
+  recipes,
   { altar = "gilded", zealotPieces = 0, gear = [], outfits = {}, demonicOffering = false },
 ) {
-  const trainingCatalogue = { ...catalogue };
-
-  if (altar !== "gilded" || zealotPieces > 0 || demonicOffering) {
-    const prayerOptions = { altar, zealotPieces, demonicOffering };
-    trainingCatalogue.Prayer = catalogue.Prayer.map((recipe) => configurePrayerRecipe(recipe, prayerOptions));
+  if (skill === "Prayer" && (altar !== "gilded" || zealotPieces > 0 || demonicOffering)) {
+    return recipes.map((recipe) => configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering }));
   }
 
-  for (const [skill, option] of Object.entries(trainingGear)) {
-    const pieces = outfits[skill];
-    let bonus = gear.includes(skill) ? 25 : 0;
+  const pieces = outfits[skill];
+  let bonus = gear.includes(skill) ? 25 : 0;
 
-    if (option.outfit && pieces) {
-      bonus =
-        pieces.length === outfitPieces.length
-          ? 25
-          : outfitPieces.reduce((total, piece) => total + (pieces.includes(piece.name) ? piece.bonus : 0), 0);
-    }
-
-    if (!bonus) {
-      continue;
-    }
-
-    trainingCatalogue[skill] = catalogue[skill].map(function applyGear(recipe) {
-      const [name, experience, inputs, output, level, modifier] = recipe;
-
-      if (skill === "Smithing") {
-        return modifier?.type === "gold-ore"
-          ? ["Smelt gold with goldsmith gauntlets", 56.2, inputs, output, level]
-          : recipe;
-      }
-
-      if (modifier?.type === "construction-bone") {
-        return recipe;
-      }
-
-      return [
-        name,
-        Math.floor((Math.round(experience * 1000) * (1000 + bonus)) / 100_000) / 10,
-        inputs,
-        output,
-        level,
-        modifier,
-      ];
-    });
+  if (trainingGear[skill]?.outfit && pieces) {
+    bonus =
+      pieces.length === outfitPieces.length
+        ? 25
+        : outfitPieces.reduce((total, piece) => total + (pieces.includes(piece.name) ? piece.bonus : 0), 0);
   }
 
-  return trainingCatalogue;
+  if (!bonus) {
+    return recipes;
+  }
+
+  return recipes.map(function applyGear(recipe) {
+    const [name, experience, inputs, output, level, modifier] = recipe;
+
+    if (skill === "Smithing") {
+      return modifier?.type === "gold-ore"
+        ? ["Smelt gold with goldsmith gauntlets", 56.2, inputs, output, level]
+        : recipe;
+    }
+
+    if (modifier?.type === "construction-bone") {
+      return recipe;
+    }
+
+    return [
+      name,
+      Math.floor((Math.round(experience * 1000) * (1000 + bonus)) / 100_000) / 10,
+      inputs,
+      output,
+      level,
+      modifier,
+    ];
+  });
 }

@@ -6,6 +6,12 @@ export const trainingGear = {
   },
   Farming: { label: "Farmer's outfit", help: "Full set gives 2.5% bonus Farming XP.", outfit: true },
   Firemaking: { label: "Pyromancer outfit", help: "Full set gives 2.5% bonus Firemaking XP.", outfit: true },
+  Prayer: {
+    label: "Zealot's robes",
+    help: "Each piece gives a 1.25% chance to save an eligible offering, up to 5% with the full set.",
+    outfit: true,
+    saveChancePerPiece: 1.25,
+  },
   Sailing: { label: "Horizon's lure", help: "A keg on your boat gives 2.5% bonus XP when sorting salvage." },
   Smithing: { label: "Goldsmith gauntlets", help: "Smelting gold gives 56.2 XP per ore." },
 };
@@ -19,7 +25,7 @@ export const outfitPieces = [
 function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering }) {
   const [name, experience, inputs, output, level, modifier] = recipe;
   const type = modifier?.type;
-  const robeConsumption = 1 - zealotPieces / 80;
+  const robeConsumption = 1 - (zealotPieces * trainingGear.Prayer.saveChancePerPiece) / 100;
 
   if (type === "ashes" && demonicOffering) {
     return [
@@ -133,10 +139,6 @@ export function memberTrainingOptions(skill, items, member, options) {
     return { ...options, outfits: { [skill]: detectedOutfit(skill, items, [member]) } };
   }
 
-  if (skill === "Prayer") {
-    return { ...options, zealotPieces: confirmedGearSlots(skill, items, [member]).filter(Boolean).length };
-  }
-
   if (skill === "Smithing") {
     return { ...options, gear: confirmedGearSlots(skill, items, [member])[0] ? [skill] : [] };
   }
@@ -153,13 +155,20 @@ export function applyTrainingOptions(catalogue, options) {
 export function configureSkillRecipes(
   skill,
   recipes,
-  { altar = "gilded", zealotPieces = 0, gear = [], outfits = {}, demonicOffering = false },
+  { altar = "gilded", gear = [], outfits = {}, demonicOffering = false },
 ) {
-  if (skill === "Prayer" && (altar !== "gilded" || zealotPieces > 0 || demonicOffering)) {
+  const pieces = outfits[skill];
+
+  if (skill === "Prayer") {
+    const zealotPieces = pieces?.length ?? 0;
+
+    if (altar === "gilded" && !zealotPieces && !demonicOffering) {
+      return recipes;
+    }
+
     return recipes.map((recipe) => configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering }));
   }
 
-  const pieces = outfits[skill];
   let bonus = gear.includes(skill) ? 25 : 0;
 
   if (trainingGear[skill]?.outfit && pieces) {

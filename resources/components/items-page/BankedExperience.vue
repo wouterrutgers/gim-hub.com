@@ -51,11 +51,6 @@
     defaultValue: "sawmill",
     validator: (value) => (["sawmill", "plank-make"].includes(value) ? value : undefined),
   });
-  const [zealotPieces, setZealotPieces] = useLocalStorage({
-    key: "banked-experience-zealot-pieces",
-    defaultValue: 0,
-    validator: (value) => (/^[0-4]$/.test(value) ? Number(value) : undefined),
-  });
   const [gear, setGear] = useLocalStorage({
     key: "banked-experience-gear",
     defaultValue: [],
@@ -116,7 +111,6 @@
   });
   const trainingOptions = computed(() => ({
     altar: altar.value,
-    zealotPieces: zealotPieces.value,
     gear: gear.value,
     outfits: outfits.value,
     demonicOffering: demonicOffering.value,
@@ -529,10 +523,7 @@
                 Levels above 99 are virtual.
               </p>
             </section>
-            <div
-              v-if="selectedSkill.skill === 'Prayer' || activeGear || selectedSkill.level !== undefined"
-              class="banked-training-options"
-            >
+            <div v-if="activeGear || selectedSkill.level !== undefined" class="banked-training-options">
               <label
                 v-if="selectedSkill.skill === 'Construction'"
                 class="banked-workspace-control"
@@ -563,18 +554,6 @@
                     </select>
                   </span>
                 </label>
-                <label class="banked-workspace-control">
-                  <span>Zealot's robes</span>
-                  <span class="select-container">
-                    <select :value="zealotPieces" @change="updateTrainingOption(setZealotPieces, $event.target.value)">
-                      <option value="0">None</option>
-                      <option value="1">1 piece</option>
-                      <option value="2">2 pieces</option>
-                      <option value="3">3 pieces</option>
-                      <option value="4">Full set</option>
-                    </select>
-                  </span>
-                </label>
                 <label class="banked-training-checkbox">
                   <input
                     type="checkbox"
@@ -597,7 +576,7 @@
                   Requires 84 Magic, a soul rune and a wrath rune per cast.
                 </p>
               </div>
-              <div v-else-if="activeGear" class="banked-training-gear">
+              <div v-if="activeGear" class="banked-training-gear">
                 <label class="banked-training-checkbox">
                   <input
                     type="checkbox"
@@ -640,7 +619,7 @@
                         :checked="activeOutfit.includes(piece.name)"
                         @change="changeOutfitPiece(piece.name)"
                       />
-                      {{ piece.name }} ({{ piece.bonus / 10 }}%)
+                      {{ piece.name }} ({{ activeGear.saveChancePerPiece ?? piece.bonus / 10 }}%)
                     </label>
                   </div>
                 </details>

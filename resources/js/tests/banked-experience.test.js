@@ -139,7 +139,10 @@ it("stacks Zealot's robes with the Wilderness altar and limits Ectofuntus to ava
     [4286, new Map([["@SHARED", { Bank: 20 }]])],
   ]);
   const supplies = bankedSupplies(stock);
-  const wilderness = applyTrainingOptions(recipes, { altar: "wilderness", zealotPieces: 4 });
+  const wilderness = applyTrainingOptions(recipes, {
+    altar: "wilderness",
+    outfits: { Prayer: ["Headwear", "Top", "Legwear", "Boots"] },
+  });
   const ectofuntus = applyTrainingOptions(recipes, { altar: "ectofuntus" });
 
   expect(calculateSkillExperience(supplies, wilderness.Prayer).total).toBe(50400);
@@ -254,7 +257,7 @@ it("limits the Zealot average to the number of offerings supported by banked win
       [29382, new Map([["Alice", { Bank: 1 }]])],
     ]),
   );
-  const { Prayer } = applyTrainingOptions(recipes, { zealotPieces: 4 });
+  const { Prayer } = applyTrainingOptions(recipes, { outfits: { Prayer: ["Headwear", "Top", "Legwear", "Boots"] } });
 
   expect(calculateSkillExperience(supplies, Prayer).total).toBe(2400);
 });

@@ -1,6 +1,13 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, START_LOCATION } from "vue-router";
 import { useApiStore } from "./stores/api";
 import LoadingScreen from "./components/loading-screen/LoadingScreen.vue";
+
+const preloadErrors = new WeakSet();
+window.addEventListener("vite:preloadError", function rememberPreloadError(event) {
+  if (event.payload instanceof Error) {
+    preloadErrors.add(event.payload);
+  }
+});
 
 async function openDemo() {
   await useApiStore().logInDemo();
@@ -182,6 +189,15 @@ async function prepareRoute(to) {
 export function createApplicationRouter(history = createWebHistory()) {
   const router = createRouter({ history, routes });
   router.beforeEach(prepareRoute);
+  router.onError(function recoverNavigation(error, to, from) {
+    if (from !== START_LOCATION && preloadErrors.has(error)) {
+      window.location.assign(window.location.origin + (to.redirectedFrom ?? to).fullPath);
+
+      return;
+    }
+
+    console.error(error);
+  });
 
   return router;
 }

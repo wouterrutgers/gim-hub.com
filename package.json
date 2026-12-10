@@ -11,10 +11,10 @@
   },
   "devDependencies": {
     "@date-fns/utc": "^2.1.1",
-    "@stylistic/eslint-plugin": "^6.0.1",
-    "@tanstack/vue-virtual": "^3.13.57",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "@tanstack/vue-virtual": "^3.13.58",
     "@vitejs/plugin-vue": "^6.1.1",
-    "chart.js": "^4.6.2",
+    "chart.js": "^4.6.3",
     "chartjs-adapter-date-fns": "^3.0.0",
     "date-fns": "^4.4.0",
     "jsdom": "^31.0.1",

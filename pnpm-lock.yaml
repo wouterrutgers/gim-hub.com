@@ -189,20 +189,20 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1
       '@stylistic/eslint-plugin':
-        specifier: ^6.0.1
-        version: 6.0.1(eslint@10.16.0)(oxlint@1.96.0(vite-plus@1.9.0(@vitest/ui@5.1.2)(jsdom@31.0.1)))
+        specifier: ^6.1.0
+        version: 6.1.0(eslint@10.16.0)(oxlint@1.96.0(vite-plus@1.9.0(@vitest/ui@5.1.2)(jsdom@31.0.1)))
       '@tanstack/vue-virtual':
-        specifier: ^3.13.57
-        version: 3.13.57(vue@3.5.47)
+        specifier: ^3.13.58
+        version: 3.13.58(vue@3.5.47)
       '@vitejs/plugin-vue':
         specifier: ^6.1.1
         version: 6.1.1(@voidzero-dev/vite-plus-core@8.4.0(tsrs@7.1.0-beta.tsrs7))(vue@3.5.47)
       chart.js:
-        specifier: ^4.6.2
-        version: 4.6.2
+        specifier: ^4.6.3
+        version: 4.6.3
       chartjs-adapter-date-fns:
         specifier: ^3.0.0
-        version: 3.0.0(chart.js@4.6.2)(date-fns@4.4.0)
+        version: 3.0.0(chart.js@4.6.3)(date-fns@4.4.0)
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -232,7 +232,7 @@ importers:
         version: 3.5.47
       vue-chartjs:
         specifier: ^5.3.7
-        version: 5.3.7(chart.js@4.6.2)(vue@3.5.47)
+        version: 5.3.7(chart.js@4.6.3)(vue@3.5.47)
       vue-router:
         specifier: ^5.6.1
         version: 5.6.1(@voidzero-dev/vite-plus-core@8.4.0(tsrs@7.1.0-beta.tsrs7))(@vue/compiler-sfc@3.5.47)(pinia@4.1.0(@vue/devtools-api@8.2.1)(vue@3.5.47))(vue@3.5.47)
@@ -691,8 +691,8 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@stylistic/eslint-plugin@6.0.1':
-    resolution: {integrity: sha512-7nyi2RmGIuzBYGq5C8cFaoQsh+COfo6oHMWCygzg2iaqJJ4RDThaKCMYRkkOUAQWv80R7sbBbpuKZfulH7bFcw==}
+  '@stylistic/eslint-plugin@6.1.0':
+    resolution: {integrity: sha512-U6X+5shXSFpniAR4Pi4O+ccDxscyky6obXKd+O5P8pGPkGwo4vTdsXynA0ldCi4lwpEPdDLtZbAsci+AnpMvXw==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
@@ -703,11 +703,11 @@ packages:
       oxlint:
         optional: true
 
-  '@tanstack/virtual-core@3.19.16':
-    resolution: {integrity: sha512-bdHBFIYGLvR/yb7slnoR+PdbgxBnLG2emsjxpOrXBbY9scz6hNyCYJqA2oXEF/xOYcy8iyxO413qMgBbwkBjmQ==}
+  '@tanstack/virtual-core@3.19.17':
+    resolution: {integrity: sha512-oPqgWxdEaEVPdksi76yQ0IuLWA/mPv/ThES3pbTVicrnHOhDAYJMWOrigfPwgTZO0LrebMM/TEW8/VqZWpNCrw==}
 
-  '@tanstack/vue-virtual@3.13.57':
-    resolution: {integrity: sha512-XLTd6In/rEZpt4UHmlioWd7ZjNNDRzXf/SAAsiEa5bRLfnbGYmI5ZiTMK+dDQoQkBLPFNC/P/kSDydhdOvo/wg==}
+  '@tanstack/vue-virtual@3.13.58':
+    resolution: {integrity: sha512-/dsSFmFXcNHI3+USmErugl8Ne/XrrqbGiq2aaJKercdKq+0XYiNTEhXoHeHNjKaS9lYUAR0V72upf/ZUQQ2Xyw==}
     peerDependencies:
       vue: ^2.7.0 || ^3.0.0
 
@@ -1107,8 +1107,8 @@ packages:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
 
-  chart.js@4.6.2:
-    resolution: {integrity: sha512-xachB+pPHjp0syJi7llUBA1w3kMYl6NF3o7eVrvjnWCT+IB2zMaF2pX5UYDiwbbfsioFEIRnAjreNOMsGj5TIA==}
+  chart.js@4.6.3:
+    resolution: {integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==}
     engines: {pnpm: '>=12'}
 
   chartjs-adapter-date-fns@3.0.0:
@@ -2272,7 +2272,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@stylistic/eslint-plugin@6.0.1(eslint@10.16.0)(oxlint@1.96.0(vite-plus@1.9.0(@vitest/ui@5.1.2)(jsdom@31.0.1)))':
+  '@stylistic/eslint-plugin@6.1.0(eslint@10.16.0)(oxlint@1.96.0(vite-plus@1.9.0(@vitest/ui@5.1.2)(jsdom@31.0.1)))':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0)
       '@typescript-eslint/types': 8.74.0
@@ -2283,11 +2283,11 @@ snapshots:
       eslint: 10.16.0
       oxlint: 1.96.0(vite-plus@1.9.0(@vitest/ui@5.1.2)(jsdom@31.0.1))
 
-  '@tanstack/virtual-core@3.19.16': {}
+  '@tanstack/virtual-core@3.19.17': {}
 
-  '@tanstack/vue-virtual@3.13.57(vue@3.5.47)':
+  '@tanstack/vue-virtual@3.13.58(vue@3.5.47)':
     dependencies:
-      '@tanstack/virtual-core': 3.19.16
+      '@tanstack/virtual-core': 3.19.17
       vue: 3.5.47
 
   '@testing-library/dom@10.4.2':
@@ -2634,13 +2634,13 @@ snapshots:
 
   chai@6.3.0: {}
 
-  chart.js@4.6.2:
+  chart.js@4.6.3:
     dependencies:
       '@kurkle/color': 0.6.6
 
-  chartjs-adapter-date-fns@3.0.0(chart.js@4.6.2)(date-fns@4.4.0):
+  chartjs-adapter-date-fns@3.0.0(chart.js@4.6.3)(date-fns@4.4.0):
     dependencies:
-      chart.js: 4.6.2
+      chart.js: 4.6.3
       date-fns: 4.4.0
 
   chokidar@6.0.0:
@@ -3378,9 +3378,9 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vue-chartjs@5.3.7(chart.js@4.6.2)(vue@3.5.47):
+  vue-chartjs@5.3.7(chart.js@4.6.3)(vue@3.5.47):
     dependencies:
-      chart.js: 4.6.2
+      chart.js: 4.6.3
       vue: 3.5.47
 
   vue-router@5.6.1(@voidzero-dev/vite-plus-core@8.4.0(tsrs@7.1.0-beta.tsrs7))(@vue/compiler-sfc@3.5.47)(pinia@4.1.0(@vue/devtools-api@8.2.1)(vue@3.5.47))(vue@3.5.47):

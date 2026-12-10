@@ -27,14 +27,18 @@ const bucketOfSandId = 1783;
 const emptyBucketId = 1925;
 const looseSandId = 6958;
 
-export function bankedSupplies(groupItems, memberName, aliases = {}) {
+export function bankedSupplies(groupItems, memberName, aliases = {}, untradeableItems) {
   const supplies = new Map();
 
   for (const [sourceId, owners] of groupItems) {
     const [aliasedItemId, units] = aliases[sourceId] ?? [sourceId, 1];
 
     for (const [owner, containers] of owners) {
-      if (memberName && owner !== memberName) {
+      if (
+        memberName &&
+        owner !== memberName &&
+        (!untradeableItems || (owner !== "@SHARED" && untradeableItems.has(sourceId)))
+      ) {
         continue;
       }
 
@@ -61,7 +65,7 @@ export function bankedSupplies(groupItems, memberName, aliases = {}) {
   return supplies;
 }
 
-function prepareMethods(recipes, { level, levels, boost }) {
+function prepareMethods(recipes, { level, levels, boost, includeOutputs }) {
   return recipes.map(function prepareMethod([name, experience, inputs, output, requiredLevel, modifier], index) {
     const requirement = Object.entries(modifier?.requirements ?? {}).find(
       ([name, minimum]) => levels && levels[name] !== undefined && levels[name] < minimum,
@@ -89,8 +93,33 @@ function prepareMethods(recipes, { level, levels, boost }) {
         !experience && output ? (inputs.find(([itemId]) => itemId === coinsId)?.[1] ?? 0) / inputs[0][1] : 0,
       batches: 0,
       casts: 0,
+      wineIngredients:
+        includeOutputs === false && modifier?.wineIngredients?.length > 1 ? undefined : modifier?.wineIngredients,
+      preparedWine: 0,
     };
   });
+}
+
+function availableIngredient(method, index, stock, excluded) {
+  const [itemId] = method.costs[index];
+
+  if (excluded?.has(itemId)) {
+    return 0;
+  }
+
+  const banked = stock.get(itemId) ?? 0;
+
+  if (index !== 1 || !method.wineIngredients) {
+    return banked;
+  }
+
+  const jugs = Math.min(
+    ...method.wineIngredients.map(([ingredient, quantity]) =>
+      excluded?.has(ingredient) ? 0 : Math.floor((stock.get(ingredient) ?? 0) / (ingredientUnitsPerItem * quantity)),
+    ),
+  );
+
+  return banked + jugs * ingredientUnitsPerItem;
 }
 
 function preparationExperience(methods, selected, stock, excluded) {
@@ -114,7 +143,7 @@ function preparationExperience(methods, selected, stock, excluded) {
 
         const hasSecondaries = next.costs
           .slice(1)
-          .every(([itemId, units]) => !excluded?.has(itemId) && (stock.get(itemId) ?? 0) >= units);
+          .every(([, units], index) => availableIngredient(next, index + 1, stock, excluded) >= units);
 
         return hasSecondaries ? next.experience / next.inputs[0][1] : 0;
       }),
@@ -189,8 +218,8 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
       }
 
       let batches = Math.min(
-        ...method.costs.map(function availableBatches([itemId, units], index) {
-          const available = excluded?.has(itemId) ? 0 : (stock.get(itemId) ?? 0) / units;
+        ...method.costs.map(function availableBatches([, units], index) {
+          const available = availableIngredient(method, index, stock, excluded) / units;
 
           return index === 0 && method.modifier?.primaryConsumption ? available : Math.floor(available + 1e-9);
         }),
@@ -202,6 +231,20 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
 
       if (batches < 1e-9) {
         continue;
+      }
+
+      if (method.wineIngredients) {
+        const [wineId, units] = method.costs[1];
+        const banked = stock.get(wineId) ?? 0;
+        const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - 1e-9));
+
+        for (const [itemId, quantity] of method.wineIngredients) {
+          stock.set(itemId, (stock.get(itemId) ?? 0) - jugs * quantity * ingredientUnitsPerItem);
+        }
+
+        method.preparedWine += jugs;
+        stock.set(wineId, banked + jugs * ingredientUnitsPerItem);
+        produced.set(wineId, (produced.get(wineId) ?? 0) + jugs);
       }
 
       for (const [itemId, units] of method.costs) {
@@ -236,7 +279,7 @@ export function calculateSkillExperience(
   recipes,
   { choices = new Map(), level = Infinity, levels, boost = 0, plankMethod = "sawmill", excluded, includeOutputs } = {},
 ) {
-  const methods = prepareMethods(recipes, { level, levels, boost }).filter(
+  const methods = prepareMethods(recipes, { level, levels, boost, includeOutputs }).filter(
     ({ modifier }) => !modifier?.plankMethod || modifier.plankMethod === plankMethod,
   );
   const methodsByItem = Map.groupBy(methods, ({ primary }) => primary);
@@ -309,6 +352,13 @@ function describeMaterials(method, targetBatches, { supplies, stock, produced, c
   const materials = method.costs.map(function describeInput([itemId, perBatch]) {
     return describeIngredient(itemId, targetBatches * perBatch, method.batches * perBatch);
   });
+
+  if (method.preparedWine) {
+    for (const [itemId, quantity] of method.wineIngredients) {
+      const used = method.preparedWine * quantity * ingredientUnitsPerItem;
+      materials.push(describeIngredient(itemId, used, used));
+    }
+  }
 
   if (method.modifier?.cast) {
     const [spell, capacity, reagents] = method.modifier.cast;

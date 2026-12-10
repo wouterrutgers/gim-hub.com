@@ -1,5 +1,6 @@
 <script setup>
   import { computed, ref } from "vue";
+  import { itemWikiUrl } from "../../game/items";
   import CachedImage from "../cached-image/CachedImage.vue";
 
   const props = defineProps({
@@ -37,7 +38,9 @@
         <CachedImage :src="itemIcon(row.itemId)" alt="" width="36" height="36" />
       </span>
       <div class="banked-training-material">
-        <strong>{{ materialName }}</strong>
+        <strong
+          ><a :href="itemWikiUrl(row.itemId)" target="_blank" rel="noopener noreferrer">{{ materialName }}</a></strong
+        >
         <span v-if="row.quantity">{{ format.format(row.quantity) }} banked</span>
         <span v-if="row.fromPlan">{{ format.format(row.fromPlan) }} from this plan</span>
       </div>
@@ -86,7 +89,11 @@
         <li v-for="ingredient in row.materials" :key="ingredient.itemId">
           <div class="banked-training-ingredient">
             <CachedImage :src="itemIcon(ingredient.itemId)" alt="" width="18" height="18" />
-            <strong>{{ itemName(ingredient.itemId) }}</strong>
+            <strong
+              ><a :href="itemWikiUrl(ingredient.itemId)" target="_blank" rel="noopener noreferrer">{{
+                itemName(ingredient.itemId)
+              }}</a></strong
+            >
             <span :class="{ 'banked-ingredient-missing': ingredient.missing }">
               {{ format.format(ingredient.required - ingredient.missing) }} /
               {{ format.format(ingredient.required) }} available for this method

@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { aliases, recipes } from "../../assets/data/banked_experience.json";
+import { aliases, recipes, untradeableItems } from "../../assets/data/banked_experience.json";
 import { bankedSupplies, calculateSkillExperience } from "../../game/banked-experience";
 import {
   applyTrainingOptions,
@@ -335,4 +335,42 @@ it("counts a group outfit slot only when every member has a detected variant", f
   expect(detectedOutfit("Farming", items, ["Alice", "Bob"])).toEqual(["Headwear"]);
   expect(detectedOutfit("Farming", items, ["Alice"])).toEqual(["Headwear", "Boots"]);
   expect(detectedOutfit("Farming", items, ["Alice", "Bob", "Cara"])).toEqual([]);
+});
+
+it("projects only transferable inputs before making shards or using another member's bones", function memberSupplies() {
+  const items = new Map([
+    [
+      10977,
+      new Map([
+        ["Alice", { Bank: 1 }],
+        ["Bob", { Bank: 2 }],
+      ]),
+    ],
+    [29378, new Map([["Alice", { Bank: 1 }]])],
+    [29381, new Map([["Bob", { Bank: 10 }]])],
+    [536, new Map([["Bob", { Bank: 1 }]])],
+    [1993, new Map([["@SHARED", { Bank: 1 }]])],
+  ]);
+  const restricted = new Set(untradeableItems);
+  const projection = (name, skill) =>
+    calculateSkillExperience(bankedSupplies(items, name, aliases, restricted), recipes[skill]).total;
+
+  expect(["Alice", "Bob", "Cara"].map((name) => projection(name, "Construction"))).toEqual([6750, 13500, 0]);
+  expect(["Alice", "Bob", "Cara"].map((name) => projection(name, "Prayer"))).toEqual([515, 340, 290]);
+});
+
+it("upgrades only whole ordinary jugs with two splinters and reserves each jug once", function prepareWine() {
+  const supplies = new Map([
+    [29381, { quantity: 1500 }],
+    [29386, { quantity: 1 }],
+    [1993, { quantity: 2 }],
+    [28924, { quantity: 3 }],
+  ]);
+  expect(calculateSkillExperience(supplies, recipes.Prayer).total).toBe(6400);
+  expect(calculateSkillExperience(supplies, recipes.Prayer, { includeOutputs: false }).total).toBe(6000);
+
+  supplies.set(29381, { quantity: 380 });
+  const { Prayer } = applyTrainingOptions(recipes, { outfits: { Prayer: ["Headwear", "Top", "Legwear", "Boots"] } });
+  expect(calculateSkillExperience(supplies, recipes.Prayer).total).toBe(2280);
+  expect(calculateSkillExperience(supplies, Prayer).total).toBe(2400);
 });

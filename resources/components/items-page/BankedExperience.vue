@@ -130,8 +130,8 @@
     );
   }
 
-  function estimateSkill(skill, methods, levels, temporaryBoost) {
-    return calculateSkillExperience(supplies.value, methods, {
+  function estimateSkill(skill, methods, levels, temporaryBoost, availableSupplies) {
+    return calculateSkillExperience(availableSupplies, methods, {
       choices: choices.get(skill),
       level: levels?.[skill],
       levels,
@@ -152,7 +152,7 @@
     return Object.entries(trainingCatalogue.value).map(function estimateSelectedSupplies([skill, methods]) {
       const currentExperience = memberSkills.value?.[skill];
       const current = currentExperience === undefined ? undefined : decomposeExperience(currentExperience);
-      const estimate = estimateSkill(skill, methods, levels, boost.value);
+      const estimate = estimateSkill(skill, methods, levels, boost.value, supplies.value);
 
       return {
         skill,
@@ -172,6 +172,8 @@
     const { skill } = selectedSkill.value;
     const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
 
+    const untradeableItems = new Set(catalogue.value.untradeableItems);
+
     return memberNames.value.map(function projectMember(name) {
       const experienceBySkill = groupStore.memberStates.get(name)?.skills;
       const currentXp = experienceBySkill?.[skill];
@@ -183,7 +185,8 @@
       const options = memberTrainingOptions(skill, groupStore.items, name, trainingOptions.value);
       const methods = configureSkillRecipes(skill, catalogue.value.recipes[skill], options);
       const levels = respectLevels.value ? skillLevels(experienceBySkill) : undefined;
-      const { total } = estimateSkill(skill, methods, levels, 0);
+      const availableSupplies = bankedSupplies(groupStore.items, name, catalogue.value.aliases, untradeableItems);
+      const { total } = estimateSkill(skill, methods, levels, 0, availableSupplies);
       const projectedXp = Math.min(200_000_000, Math.floor(currentXp + total));
 
       return {
@@ -481,7 +484,9 @@
                 <div>
                   <h4 id="banked-projections-heading">Member projections</h4>
                   <p class="banked-experience-caption">
-                    Each player uses the full group supply<span v-if="activeGear?.outfit">
+                    Each player can use the group’s tradeable supplies and their own untradeable items<span
+                      v-if="activeGear?.outfit"
+                    >
                       with their own synced outfit</span
                     >.
                   </p>

@@ -27,7 +27,7 @@ const bucketOfSandId = 1783;
 const emptyBucketId = 1925;
 const looseSandId = 6958;
 
-export function bankedSupplies(groupItems, memberName, aliases = {}, untradeableItems) {
+export function bankedSupplies(groupItems, memberName, aliases = {}, groupItemData) {
   const supplies = new Map();
 
   for (const [sourceId, owners] of groupItems) {
@@ -37,7 +37,7 @@ export function bankedSupplies(groupItems, memberName, aliases = {}, untradeable
       if (
         memberName &&
         owner !== memberName &&
-        (!untradeableItems || (owner !== "@SHARED" && untradeableItems.has(sourceId)))
+        (!groupItemData || (owner !== "@SHARED" && !groupItemData.get(sourceId)?.tradeable))
       ) {
         continue;
       }

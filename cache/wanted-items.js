@@ -295,6 +295,7 @@ async function loadItemResolver(items, canonicalItemIds) {
   const wikiImages = new Map();
   const removedItemIds = new Set();
   const currentItemIds = new Set();
+  const tradeableItemIds = new Set();
   const restrictedItemIds = new Set();
   const publicItemIds = new Set();
   const [{ modes, eventPages }, restrictedPages] = await Promise.all([
@@ -307,7 +308,7 @@ async function loadItemResolver(items, canonicalItemIds) {
 
   for await (const row of readBucket(
     "infobox_item",
-    "'page_name','page_name_sub','item_id','item_name','image','removal_date'",
+    "'page_name','page_name_sub','item_id','item_name','image','removal_date','tradeable'",
     "'page_name_sub','asc'",
   )) {
     const title = normalize(row.page_name);
@@ -318,6 +319,9 @@ async function loadItemResolver(items, canonicalItemIds) {
           removedItemIds.add(id);
         } else {
           currentItemIds.add(id);
+          if (Object.hasOwn(row, "tradeable")) {
+            tradeableItemIds.add(id);
+          }
           if (items[id] && normalize(items[id].name) === normalize(row.item_name)) {
             const restricted = restrictedPages.has(row.page_name) || eventPages.has(row.page_name);
             (restricted ? restrictedItemIds : publicItemIds).add(id);
@@ -330,6 +334,10 @@ async function loadItemResolver(items, canonicalItemIds) {
         }
       }
     }
+  }
+
+  if (!tradeableItemIds.size) {
+    throw new Error("The Wiki item bucket did not return any tradeable items.");
   }
 
   const seasonal = {};
@@ -381,6 +389,7 @@ async function loadItemResolver(items, canonicalItemIds) {
 
   return {
     resolveItem,
+    tradeableItemIds,
     seasonal,
     publicItemIds,
     removedItemIds: removedItemIds.difference(currentItemIds),
@@ -569,7 +578,11 @@ async function buildWantedItems(catalogue, cacheItems, itemVariations) {
     cosmeticBases,
   });
   const sortedUnavailable = [...unavailable].sort((first, second) => first - second);
-  return { wantedItems: { equivalents, unavailable: sortedUnavailable, seasonal }, recipes };
+  return {
+    wantedItems: { equivalents, unavailable: sortedUnavailable, seasonal },
+    recipes,
+    tradeableItemIds: wikiItems.tradeableItemIds,
+  };
 }
 
 module.exports = { buildWantedItems };

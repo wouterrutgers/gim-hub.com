@@ -172,8 +172,6 @@
     const { skill } = selectedSkill.value;
     const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
 
-    const untradeableItems = new Set(catalogue.value.untradeableItems);
-
     return memberNames.value.map(function projectMember(name) {
       const experienceBySkill = groupStore.memberStates.get(name)?.skills;
       const currentXp = experienceBySkill?.[skill];
@@ -185,7 +183,12 @@
       const options = memberTrainingOptions(skill, groupStore.items, name, trainingOptions.value);
       const methods = configureSkillRecipes(skill, catalogue.value.recipes[skill], options);
       const levels = respectLevels.value ? skillLevels(experienceBySkill) : undefined;
-      const availableSupplies = bankedSupplies(groupStore.items, name, catalogue.value.aliases, untradeableItems);
+      const availableSupplies = bankedSupplies(
+        groupStore.items,
+        name,
+        catalogue.value.aliases,
+        gameDataStore.gameData.items,
+      );
       const { total } = estimateSkill(skill, methods, levels, 0, availableSupplies);
       const projectedXp = Math.min(200_000_000, Math.floor(currentXp + total));
 

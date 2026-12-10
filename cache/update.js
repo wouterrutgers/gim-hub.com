@@ -282,12 +282,18 @@ async function buildItemDataJson() {
     }
   }
   console.log(`${itemsMadeNonAlchable} items were updated to be unalchable`);
-  fs.writeFileSync("./item_data.json", JSON.stringify(includedItems, null, 2));
 
   const itemVariations = JSON.parse(
     fs.readFileSync(path.join(RUNELITE_PATHS.DIRS.client, "src/main/resources/item_variations.json"), "utf8"),
   );
   const wantedData = await buildWantedItems(includedItems, items, itemVariations);
+
+  for (const id of wantedData.tradeableItemIds) {
+    if (includedItems[id]) {
+      includedItems[id].tradeable = true;
+    }
+  }
+  fs.writeFileSync("./item_data.json", JSON.stringify(includedItems, null, 2));
 
   return { allIncludedItemIds, wantedData };
 }

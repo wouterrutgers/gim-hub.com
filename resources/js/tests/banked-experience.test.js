@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { aliases, recipes, untradeableItems } from "../../assets/data/banked_experience.json";
+import { aliases, recipes } from "../../assets/data/banked_experience.json";
+import itemData from "../../assets/data/item_data.json";
 import { bankedSupplies, calculateSkillExperience } from "../../game/banked-experience";
 import {
   applyTrainingOptions,
@@ -351,9 +352,9 @@ it("projects only transferable inputs before making shards or using another memb
     [536, new Map([["Bob", { Bank: 1 }]])],
     [1993, new Map([["@SHARED", { Bank: 1 }]])],
   ]);
-  const restricted = new Set(untradeableItems);
+  const groupItemData = new Map([...items.keys()].map((id) => [id, itemData[id]]));
   const projection = (name, skill) =>
-    calculateSkillExperience(bankedSupplies(items, name, aliases, restricted), recipes[skill]).total;
+    calculateSkillExperience(bankedSupplies(items, name, aliases, groupItemData), recipes[skill]).total;
 
   expect(["Alice", "Bob", "Cara"].map((name) => projection(name, "Construction"))).toEqual([6750, 13500, 0]);
   expect(["Alice", "Bob", "Cara"].map((name) => projection(name, "Prayer"))).toEqual([515, 340, 290]);

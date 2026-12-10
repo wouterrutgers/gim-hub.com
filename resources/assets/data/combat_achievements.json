@@ -1362,21 +1362,24 @@
     "name": "Nightmare (5-Scale) Speed-Trialist",
     "description": "Defeat the Nightmare (5-scale) in less than 5 minutes.",
     "tier": 4,
-    "monster": "Nightmare, The"
+    "monster": "Nightmare, The",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 195,
     "name": "Nightmare (5-Scale) Speed-Chaser",
     "description": "Defeat the Nightmare (5-scale) in less than 4 minutes.",
     "tier": 5,
-    "monster": "Nightmare, The"
+    "monster": "Nightmare, The",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 196,
     "name": "Nightmare (5-Scale) Speed-Runner",
     "description": "Defeat the Nightmare (5-scale) in less than 3:30 minutes.",
     "tier": 6,
-    "monster": "Nightmare, The"
+    "monster": "Nightmare, The",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 197,
@@ -1789,42 +1792,48 @@
     "name": "Theatre (Trio) Speed-Chaser",
     "description": "Complete the Theatre of Blood (Trio) in less than 20 minutes.",
     "tier": 5,
-    "monster": "Theatre of Blood"
+    "monster": "Theatre of Blood",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 256,
     "name": "Theatre (Trio) Speed-Runner",
     "description": "Complete the Theatre of Blood (Trio) in less than 17 minutes and 30 seconds.",
     "tier": 6,
-    "monster": "Theatre of Blood"
+    "monster": "Theatre of Blood",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 257,
     "name": "Theatre (4-Scale) Speed-Chaser",
     "description": "Complete the Theatre of Blood (4-scale) in less than 17 minutes.",
     "tier": 5,
-    "monster": "Theatre of Blood"
+    "monster": "Theatre of Blood",
+    "maxExemptGroupSize": 3
   },
   {
     "id": 258,
     "name": "Theatre (4-Scale) Speed-Runner",
     "description": "Complete the Theatre of Blood (4-scale) in less than 15 minutes.",
     "tier": 6,
-    "monster": "Theatre of Blood"
+    "monster": "Theatre of Blood",
+    "maxExemptGroupSize": 3
   },
   {
     "id": 259,
     "name": "Theatre (5-Scale) Speed-Chaser",
     "description": "Complete the Theatre of Blood (5-scale) in less than 16 minutes.",
     "tier": 5,
-    "monster": "Theatre of Blood"
+    "monster": "Theatre of Blood",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 260,
     "name": "Theatre (5-Scale) Speed-Runner",
     "description": "Complete the Theatre of Blood (5-scale) in less than 14 minutes and 15 seconds.",
     "tier": 6,
-    "monster": "Theatre of Blood"
+    "monster": "Theatre of Blood",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 261,
@@ -2069,28 +2078,32 @@
     "name": "Chambers of Xeric: CM (5-Scale) Speed-Chaser",
     "description": "Complete a Chambers of Xeric: Challenge Mode (5-scale) in less than 30 minutes.",
     "tier": 5,
-    "monster": "CM: Chambers of Xeric"
+    "monster": "CM: Chambers of Xeric",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 296,
     "name": "Chambers of Xeric: CM (5-Scale) Speed-Runner",
     "description": "Complete a Chambers of Xeric: Challenge Mode (5-scale) in less than 25 minutes.",
     "tier": 6,
-    "monster": "CM: Chambers of Xeric"
+    "monster": "CM: Chambers of Xeric",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 297,
     "name": "Chambers of Xeric: CM (Trio) Speed-Chaser",
     "description": "Complete a Chambers of Xeric: Challenge Mode (Trio) in less than 35 minutes.",
     "tier": 5,
-    "monster": "CM: Chambers of Xeric"
+    "monster": "CM: Chambers of Xeric",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 298,
     "name": "Chambers of Xeric: CM (Trio) Speed-Runner",
     "description": "Complete a Chambers of Xeric: Challenge Mode (Trio) in less than 27 minutes.",
     "tier": 6,
-    "monster": "CM: Chambers of Xeric"
+    "monster": "CM: Chambers of Xeric",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 299,
@@ -2230,7 +2243,8 @@
     "name": "Perfect Olm (Trio)",
     "description": "Kill the Great Olm in a trio raid without any team member taking damage from any of the following: Teleport portals, Fire Walls, Healing pools, Crystal Bombs, Crystal Burst or Prayer Orbs. You also cannot let his claws regenerate or take damage from the same acid pool back to back.",
     "tier": 5,
-    "monster": "Chambers of Xeric"
+    "monster": "Chambers of Xeric",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 319,
@@ -2272,28 +2286,32 @@
     "name": "Chambers of Xeric (5-Scale) Speed-Chaser",
     "description": "Complete a Chambers of Xeric (5-scale) in less than 15 minutes.",
     "tier": 5,
-    "monster": "Chambers of Xeric"
+    "monster": "Chambers of Xeric",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 325,
     "name": "Chambers of Xeric (5-Scale) Speed-Runner",
     "description": "Complete a Chambers of Xeric (5-scale) in less than 12 minutes and 30 seconds.",
     "tier": 6,
-    "monster": "Chambers of Xeric"
+    "monster": "Chambers of Xeric",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 326,
     "name": "Chambers of Xeric (Trio) Speed-Chaser",
     "description": "Complete a Chambers of Xeric (Trio) in less than 16 minutes and 30 seconds.",
     "tier": 5,
-    "monster": "Chambers of Xeric"
+    "monster": "Chambers of Xeric",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 327,
     "name": "Chambers of Xeric (Trio) Speed-Runner",
     "description": "Complete a Chambers of Xeric (Trio) in less than 14 minutes and 30 seconds.",
     "tier": 6,
-    "monster": "Chambers of Xeric"
+    "monster": "Chambers of Xeric",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 328,
@@ -2615,7 +2633,8 @@
     "name": "Personal Space",
     "description": "Defeat the Pestilent Bloat in the Theatre of Blood: Hard Mode with at least 3 people in the room, without anyone in your team standing on top of each other.",
     "tier": 6,
-    "monster": "HM: Theatre of Blood"
+    "monster": "HM: Theatre of Blood",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 374,
@@ -2678,21 +2697,24 @@
     "name": "Theatre: HM (Trio) Speed-Runner",
     "description": "Complete the Theatre of Blood: Hard Mode (Trio) with an overall time of less than 23 minutes.",
     "tier": 6,
-    "monster": "HM: Theatre of Blood"
+    "monster": "HM: Theatre of Blood",
+    "maxExemptGroupSize": 2
   },
   {
     "id": 383,
     "name": "Theatre: HM (4-Scale) Speed-Runner",
     "description": "\tComplete the Theatre of Blood: Hard Mode (4-scale) with an overall time of less than 21 minutes.",
     "tier": 6,
-    "monster": "HM: Theatre of Blood"
+    "monster": "HM: Theatre of Blood",
+    "maxExemptGroupSize": 3
   },
   {
     "id": 384,
     "name": "Theatre: HM (5-Scale) Speed-Runner",
     "description": "Complete the Theatre of Blood: Hard Mode (5-scale) with an overall time of less than 19 minutes.",
     "tier": 6,
-    "monster": "HM: Theatre of Blood"
+    "monster": "HM: Theatre of Blood",
+    "maxExemptGroupSize": 4
   },
   {
     "id": 385,
@@ -2965,7 +2987,8 @@
     "name": "Tombs Speed Runner III",
     "description": "Complete the Tombs of Amascut (expert) within 18 mins in a group of 8.",
     "tier": 6,
-    "monster": "XM: Tombs of Amascut"
+    "monster": "XM: Tombs of Amascut",
+    "maxExemptGroupSize": 5
   },
   {
     "id": 424,

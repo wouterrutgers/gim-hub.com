@@ -10,6 +10,7 @@ const tasksSchema = z.array(
     description: z.string(),
     tier: z.number().int().min(1).max(6),
     monster: z.string(),
+    maxExemptGroupSize: z.uint32().optional(),
   }),
 );
 

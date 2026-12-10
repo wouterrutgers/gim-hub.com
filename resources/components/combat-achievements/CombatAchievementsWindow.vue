@@ -2,7 +2,7 @@
   import { computed, ref } from "vue";
   import { combatAchievementTiers } from "../../game/combat-achievements";
   import { useGameDataStore } from "../../stores/game-data";
-  import { useMemberCombatAchievements } from "../../stores/group";
+  import { useGroupStore, useMemberCombatAchievements } from "../../stores/group";
   import CachedImage from "../cached-image/CachedImage.vue";
   import PlayerIcon from "../player-icon/PlayerIcon.vue";
   import SearchElement from "../search-element/SearchElement.vue";
@@ -11,6 +11,7 @@
   const props = defineProps({ player: { type: String, required: true } });
   const emit = defineEmits(["close"]);
   const gameDataStore = useGameDataStore();
+  const groupStore = useGroupStore();
   const completedTasks = useMemberCombatAchievements(function getPlayer() {
     return props.player;
   });
@@ -41,19 +42,37 @@
     });
   });
   const summary = computed(function summarizeProgress() {
-    return tasks.value.reduce(
-      function addTask(total, task) {
-        total.possiblePoints += task.tier;
+    return {
+      completed: tiers.value.reduce((sum, tier) => sum + tier.completed, 0),
+      points: tiers.value.reduce((sum, tier) => sum + tier.completed * tier.tier, 0),
+    };
+  });
+  const reward = computed(function getRewardProgress() {
+    if (!completedTasks.value) {
+      return null;
+    }
 
-        if (task.complete) {
-          total.completed++;
-          total.points += task.tier;
-        }
+    const size = groupStore.memberNames.size - Number(groupStore.memberNames.has("@SHARED"));
+    const requiredPoints = Array(combatAchievementTiers.length).fill(0);
 
-        return total;
-      },
-      { completed: 0, points: 0, possiblePoints: 0 },
-    );
+    for (const task of tasks.value) {
+      if (size >= 2 && size <= 5 && task.maxExemptGroupSize >= size) {
+        continue;
+      }
+
+      requiredPoints[task.tier - 1] += task.tier;
+    }
+
+    let total = 0;
+    const milestones = requiredPoints.map(function accumulate(points, index) {
+      total += points;
+
+      return { name: combatAchievementTiers[index], points: total };
+    });
+    const unlocked = milestones.findLast((tier) => tier.points <= summary.value.points);
+    const next = milestones.find((tier) => tier.points > summary.value.points);
+
+    return { milestones, total, unlocked, next };
   });
   const filteredTasks = computed(function filterTasks() {
     const query = search.value.trim().toLowerCase();
@@ -100,29 +119,41 @@
 
     <template v-if="tasks.length">
       <div class="combat-achievements-overview">
-        <div class="combat-achievements-totals">
-          <div>
-            <span class="combat-achievements-label">Tasks completed</span>
-            <strong
-              >{{ summary.completed.toLocaleString() }}
-              <span class="combat-achievements-total-max">/ {{ tasks.length.toLocaleString() }}</span></strong
-            >
+        <div v-if="reward" class="combat-achievements-reward">
+          <div class="combat-achievements-reward-heading">
+            <h2>{{ reward.unlocked ? `${reward.unlocked.name} rewards unlocked` : "No reward tier unlocked" }}</h2>
+            <span>{{ summary.points.toLocaleString() }} {{ summary.points === 1 ? "point" : "points" }}</span>
           </div>
-          <div class="combat-achievements-points">
-            <span class="combat-achievements-label">Total points</span>
-            <strong
-              >{{ summary.points.toLocaleString() }}
-              <span class="combat-achievements-total-max">/ {{ summary.possiblePoints.toLocaleString() }}</span></strong
-            >
+          <div class="combat-achievements-reward-track">
+            <progress
+              class="combat-achievements-progress"
+              :value="Math.min(summary.points, reward.total)"
+              :max="reward.total"
+              aria-label="Reward progress to Grandmaster"
+              :aria-valuetext="`${summary.points.toLocaleString()} points earned, Grandmaster at ${reward.total.toLocaleString()} points`"
+            />
+            <span
+              v-for="tier in reward.milestones.slice(0, -1)"
+              :key="tier.name"
+              class="combat-achievements-milestone"
+              :style="{ left: `${(tier.points / reward.total) * 100}%` }"
+              :title="`${tier.name}: ${tier.points.toLocaleString()} points`"
+              aria-hidden="true"
+            />
           </div>
+          <p v-if="reward.next" class="combat-achievements-next">
+            {{ (reward.next.points - summary.points).toLocaleString() }}
+            {{ reward.next.points - summary.points === 1 ? "point" : "points" }} to {{ reward.next.name }}
+          </p>
         </div>
-        <progress
-          class="combat-achievements-progress"
-          :value="summary.completed"
-          :max="tasks.length"
-          aria-label="Total tasks completed"
-        />
+        <p v-else>Reward progress has not synced yet.</p>
 
+        <p class="combat-achievements-task-total">
+          <template v-if="completedTasks"
+            >{{ summary.completed.toLocaleString() }} / {{ tasks.length.toLocaleString() }} tasks completed</template
+          >
+          <template v-else>{{ tasks.length.toLocaleString() }} tasks</template>
+        </p>
         <div class="combat-achievements-tiers" aria-label="Filter by tier">
           <button
             v-for="tier in tiers"

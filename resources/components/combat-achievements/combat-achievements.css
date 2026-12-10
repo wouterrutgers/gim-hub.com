@@ -49,32 +49,11 @@
   background: var(--darken);
 }
 
-.combat-achievements-totals {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
 .combat-achievements-label {
   display: block;
   color: var(--muted);
   font-size: 14px;
   margin-bottom: 6px;
-}
-
-.combat-achievements-totals strong {
-  color: var(--orange);
-  font-size: 26px;
-}
-
-.combat-achievements-total-max {
-  color: var(--muted);
-  font-size: 18px;
-}
-
-.combat-achievements-points {
-  text-align: right;
 }
 
 .combat-achievements-progress {
@@ -93,18 +72,64 @@
 }
 
 .combat-achievements-progress::-webkit-progress-value {
-  background: var(--orange);
+  background: var(--progress-fill, var(--orange));
 }
 
 .combat-achievements-progress::-moz-progress-bar {
-  background: var(--orange);
+  background: var(--progress-fill, var(--orange));
+}
+
+.combat-achievements-reward-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.combat-achievements-reward-heading h2 {
+  margin: 0;
+  color: var(--orange);
+  font-size: 20px;
+}
+
+.combat-achievements-reward-track {
+  position: relative;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.combat-achievements-reward-track progress {
+  --progress-fill: var(--green);
+
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+}
+
+.combat-achievements-milestone {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid #211b15;
+  box-shadow: 1px 0 rgb(255 255 255 / 55%);
+}
+
+.combat-achievements-next {
+  margin: 6px 0 0;
+}
+
+.combat-achievements-task-total {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .combat-achievements-tiers {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 16px;
 }
 
 .combat-achievements-tier {
@@ -346,7 +371,6 @@
   .combat-achievements-tiers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
-    margin-top: 12px;
   }
 
   .combat-achievements-tier {

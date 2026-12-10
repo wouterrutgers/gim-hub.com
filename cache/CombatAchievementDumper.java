@@ -25,6 +25,7 @@ public class CombatAchievementDumper {
     private static final int TASK_NAME = 1308;
     private static final int TASK_DESCRIPTION = 1309;
     private static final int TASK_MONSTER = 1312;
+    private static final int MAX_EXEMPT_GROUP_SIZE = 1425;
 
     static class Task {
         int id;
@@ -32,6 +33,7 @@ public class CombatAchievementDumper {
         String description;
         int tier;
         String monster;
+        Integer maxExemptGroupSize;
     }
 
     public static void main(String[] args) throws IOException {
@@ -59,6 +61,7 @@ public class CombatAchievementDumper {
                     task.description = cleanText((String) parameters.get(TASK_DESCRIPTION));
                     task.tier = tier;
                     task.monster = Objects.requireNonNull(monsterNames.get((Integer) parameters.get(TASK_MONSTER)), "Missing monster for task " + task.id + ": " + parameters);
+                    task.maxExemptGroupSize = (Integer) parameters.get(MAX_EXEMPT_GROUP_SIZE);
                     tasks.add(task);
                 }
             }

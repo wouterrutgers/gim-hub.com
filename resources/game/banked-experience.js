@@ -21,6 +21,7 @@ const bankedContainers = [
   "Sandstorm",
   "Cargo holds",
 ];
+const roundingTolerance = 0.000_000_001;
 const ingredientUnitsPerItem = 100_000;
 const coinsId = 995;
 const bucketOfSandId = 1783;
@@ -180,7 +181,7 @@ function allocateCasts(method, batches, stock, castSlots) {
   const availableSlots = castSlots.get(spell) ?? 0;
   const possibleCasts = Math.min(
     ...reagents.map(([itemId, quantity]) =>
-      Math.floor((stock.get(itemId) ?? 0) / (quantity * ingredientUnitsPerItem) + 1e-9),
+      Math.floor((stock.get(itemId) ?? 0) / (quantity * ingredientUnitsPerItem) + roundingTolerance),
     ),
   );
   const allocatedBatches = Math.min(batches, availableSlots + possibleCasts * capacity);
@@ -247,7 +248,7 @@ function availableBatches(method, stock) {
     ...method.costs.map(([, units], index) => {
       const available = availableIngredient(method, index, stock) / units;
 
-      return index === 0 && method.modifier?.primaryConsumption ? available : Math.floor(available + 1e-9);
+      return index === 0 && method.modifier?.primaryConsumption ? available : Math.floor(available + roundingTolerance);
     }),
   );
 }
@@ -255,7 +256,7 @@ function availableBatches(method, stock) {
 function prepareWine(method, batches, player, produced) {
   const [wineId, units] = method.costs[1];
   const banked = player.get(wineId) ?? 0;
-  const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - 1e-9));
+  const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - roundingTolerance));
 
   for (const [itemId, quantity] of method.wineIngredients) {
     player.spend(itemId, jugs * quantity * ingredientUnitsPerItem);
@@ -313,7 +314,7 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true,
           batches = allocateCasts(method, batches, player, player.castSlots);
         }
 
-        if (batches < 1e-9) {
+        if (batches < roundingTolerance) {
           continue;
         }
 
@@ -401,7 +402,7 @@ export function calculateSkillExperience(
     for (const [position, method] of applied.entries()) {
       const primaryPerBatch = method.costs[0][1];
       const remainingPrimary = position === 0 ? (stock.get(itemId) ?? 0) : 0;
-      const targetBatches = Math.max(1, method.batches + Math.floor(remainingPrimary / primaryPerBatch + 1e-9));
+      const targetBatches = Math.max(1, method.batches + Math.floor(remainingPrimary / primaryPerBatch + roundingTolerance));
       const rowExperience = earnedExperience(method);
       experience += rowExperience;
       rows.push({
@@ -440,8 +441,8 @@ function describeMaterials(method, targetBatches, { supplies, stock, produced, p
       Math.round(initialQuantity - (remainingUnits + usedUnits) / ingredientUnitsPerItem),
     );
     const availableUnits = remainingUnits + usedUnits;
-    const required = Math.ceil(requiredUnits / ingredientUnitsPerItem - 1e-9);
-    const missing = Math.max(0, Math.ceil((requiredUnits - availableUnits) / ingredientUnitsPerItem - 1e-9));
+    const required = Math.ceil(requiredUnits / ingredientUnitsPerItem - roundingTolerance);
+    const missing = Math.max(0, Math.ceil((requiredUnits - availableUnits) / ingredientUnitsPerItem - roundingTolerance));
 
     return { itemId, required, missing, usedElsewhere };
   }

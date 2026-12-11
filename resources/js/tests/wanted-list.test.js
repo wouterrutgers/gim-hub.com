@@ -2,7 +2,9 @@
 
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { nextTick } from "vue";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { createTestApplication, createTestPinia } from "./vue-test-helpers";
+import ItemsPage from "../../components/items-page/ItemsPage.vue";
 import WantedList from "../../components/items-page/WantedList.vue";
 import itemData from "../../assets/data/item_data.json";
 import recipes from "../../assets/data/wanted_recipes.json";
@@ -24,7 +26,15 @@ async function loadGameData() {
   return { items, quests: new Map() };
 }
 
-async function mount({ goals = [], categories = [], readGroupData, fetchGameData = loadGameData, reorderWanted }) {
+async function mount({
+  goals = [],
+  categories = [],
+  readGroupData,
+  fetchGameData = loadGameData,
+  reorderWanted,
+  history = createMemoryHistory(),
+  app = createTestApplication(WantedList, { active: true }),
+}) {
   const pinia = createTestPinia();
   useApiStore(pinia).client = {
     fetchGameData,
@@ -47,7 +57,12 @@ async function mount({ goals = [], categories = [], readGroupData, fetchGameData
 
   const container = document.createElement("div");
   document.body.append(container);
-  const app = createTestApplication(WantedList, { active: true });
+  const router = createRouter({
+    history,
+    routes: [{ path: "/group/items", component: ItemsPage }],
+  });
+  await router.push("/group/items?view=wanted");
+  app.use(router);
   app.use(pinia);
   app.mount(container);
   await vi.advanceTimersByTimeAsync(0);
@@ -114,6 +129,50 @@ it("adds an unowned item from the catalogue and updates its goal when shared sto
 
   expect(container.querySelector(".wanted-section").textContent).toContain("Completed");
   expect(container.querySelector(".wanted-goals").textContent).toContain("1 owned / 1 wanted");
+});
+
+it("shows owned variants in a dialog and keeps the draft across item views", async function keepDraft() {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const history = createMemoryHistory();
+  const container = await mount({
+    app: createTestApplication(RouterView),
+    history,
+    goals: [{ item_id: 29801, target_quantity: 5 }],
+    readGroupData: () => [{ id: 1, name: "Alice", bank: [29804, 2] }],
+  });
+  container.querySelector(".wanted-edit").click();
+  await nextTick();
+  const quantity = container.querySelector("#wanted-quantity");
+  quantity.value = "12";
+  quantity.dispatchEvent(new Event("input"));
+  const owned = container.querySelector(".wanted-owned");
+  owned.focus();
+  owned.click();
+  await vi.advanceTimersByTimeAsync(0);
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog.querySelector(".items-page-panel-name").textContent.trim()).toBe("Amulet of rancour (s)");
+  expect(dialog.querySelector(".item-owner-name").textContent.trim()).toBe("Alice");
+  expect(dialog.querySelector(".item-owner-quantity").textContent.trim()).toBe("2");
+  expect(history.location).toBe("/group/items?view=wanted");
+
+  dialog.querySelector(".dialog-close").click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(document.activeElement).toBe(owned);
+  container.querySelector('a[href="/group/items"]').click();
+  await vi.advanceTimersByTimeAsync(0);
+  history.go(-1);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(container.querySelector("#wanted-quantity").value).toBe("12");
+  container.querySelector(".wanted-editor button[type=submit]").click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(container.querySelector(".wanted-goals").textContent).toContain("2 owned / 12 wanted");
 });
 
 it("finds one existing goal and counts all owned Bowfa colours and charge states", async function bowfaVariants() {

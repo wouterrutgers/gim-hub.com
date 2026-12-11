@@ -9,5 +9,6 @@ afterEach(function cleanup() {
     document.body.innerHTML = "";
     document.documentElement.classList.remove("dark-mode", "browntown-mode", "classic-mode");
     window.localStorage.clear();
+    window.sessionStorage.clear();
   }
 });

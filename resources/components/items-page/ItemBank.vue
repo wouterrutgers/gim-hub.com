@@ -21,9 +21,12 @@
   const emit = defineEmits(["selectItem", "togglePin", "rememberItem"]);
   const groupStore = useGroupStore();
   const parent = ref();
+  const itemToFocus = ref();
   const columns = ref(props.showOwners ? 3 : 6);
   const resizeObserver = new ResizeObserver(function updateColumns([entry]) {
-    columns.value = Math.max(1, Math.floor(entry.contentRect.width / (props.showOwners ? 280 : 104)));
+    if (entry.contentRect.width > 0) {
+      columns.value = Math.max(1, Math.floor(entry.contentRect.width / (props.showOwners ? 280 : 104)));
+    }
   });
   const options = computed(function virtualizerOptions() {
     return {
@@ -81,6 +84,25 @@
     }
   }
 
+  function focusItem(identifier) {
+    const index = props.sortedItems.findIndex((item) => item.itemID === identifier);
+
+    if (index >= 0) {
+      itemToFocus.value = identifier;
+      virtualizer.value.scrollToIndex(Math.floor(index / columns.value));
+    }
+  }
+
+  async function focusTile(element) {
+    if (element) {
+      itemToFocus.value = undefined;
+      await nextTick();
+      element.focus();
+    }
+  }
+
+  defineExpose({ focusItem });
+
   function itemsForRow(row) {
     return props.sortedItems.slice(row.index * columns.value, (row.index + 1) * columns.value);
   }
@@ -136,6 +158,7 @@
           />
           <button
             v-else
+            :ref="item.itemID === itemToFocus ? focusTile : undefined"
             type="button"
             class="bank-item"
             :class="{

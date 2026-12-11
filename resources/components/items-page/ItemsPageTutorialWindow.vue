@@ -71,9 +71,9 @@
       </div>
       <h2>Item breakdown</h2>
       <p>
-        Select an item in the bank to see its value and who holds it in the panel below. Hover over a helmet to see the
-        owner's name, quantity, and storage locations. Focus an item to see every owner's storage breakdown. Switch to
-        Detailed above the bank to show names, quantities, and ownership bars on every item.
+        Select an item to see its value and who holds it. Tap an owner in the details to see where their items are
+        stored. You can also hover over a helmet for one owner's breakdown or focus an item for every owner's breakdown.
+        Choose Detailed to show names, quantities, and ownership bars on every item.
       </p>
       <div class="items-page-tutorial-preview">
         <ItemBank

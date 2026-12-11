@@ -66,7 +66,7 @@
   });
 
   const credentials = computed(function getCredentials() {
-    return apiStore.credentials;
+    return apiStore.isDemo ? undefined : apiStore.credentials;
   });
 </script>
 
@@ -111,6 +111,9 @@
 
       <div v-else class="setup-block">
         <h2>Set up your group</h2>
+        <p v-if="apiStore.isDemo">
+          You’re exploring a demo with sample players. Connect your own group to sync with RuneLite.
+        </p>
         <p>
           <RouterLink to="/create-group" class="orange-link">Create a group</RouterLink> to get your group name and
           token, or <RouterLink to="/login" class="orange-link">sign in</RouterLink> with the credentials shared by your

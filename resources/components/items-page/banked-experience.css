@@ -293,6 +293,10 @@
   font-size: 0.9em;
 }
 
+.banked-projections .banked-member-gain-inline {
+  display: none;
+}
+
 .banked-training-options {
   display: grid;
   justify-items: start;
@@ -686,6 +690,20 @@
 }
 
 @container banked-training (inline-size < 27rem) {
+  .banked-member-gain,
+  .banked-member-gain-heading {
+    display: none;
+  }
+
+  .banked-projections th[scope="row"] {
+    overflow-wrap: break-word;
+  }
+
+  .banked-projections .banked-member-gain-inline {
+    display: block;
+    font-weight: normal;
+  }
+
   .banked-training-ledger {
     --banked-ledger-gap: 8px;
     --banked-ledger-padding: 10px;

@@ -1,5 +1,5 @@
 <script setup>
-  import { computed, ref } from "vue";
+  import { computed, nextTick, ref } from "vue";
   import { useRouter } from "vue-router";
   import * as z from "zod/v4";
   import { fetchCreateGroup } from "../../api/requests/create-group";
@@ -90,11 +90,32 @@
 
       return { type: "Success", credentials };
     } catch (reason) {
-      return { type: "Pending", serverErrors: [reason instanceof Error ? reason.message : "Unknown error"] };
+      if (reason?.cause?.status === 422) {
+        const { errors, error } = await reason.cause.json();
+
+        if (errors) {
+          return {
+            type: "Pending",
+            groupNameErrors: errors.name,
+            memberCountErrors: errors.member_names,
+            memberErrors: memberNamesRaw.map(function getMemberError(_name, index) {
+              return errors[`member_names.${index}`];
+            }),
+          };
+        }
+
+        return { type: "Pending", serverErrors: [error ?? reason.message] };
+      }
+
+      return {
+        type: "Pending",
+        serverErrors: [reason instanceof Error ? reason.message : "Could not create your group."],
+      };
     }
   }
 
   async function submit(event) {
+    const form = event.currentTarget;
     pending.value = true;
 
     if (formState.value.type === "Pending") {
@@ -102,12 +123,15 @@
     }
 
     try {
-      const result = await createGroup(new FormData(event.currentTarget));
+      const result = await createGroup(new FormData(form));
       formState.value = result;
 
       if (result.type === "Success") {
         await apiStore.logInLive(result.credentials);
         await router.push("/group/setup-instructions");
+      } else if (!result.serverErrors) {
+        await nextTick();
+        form.querySelector('[aria-invalid="true"]')?.focus();
       }
     } catch (reason) {
       console.error("Unexpected error during form submission:", reason);
@@ -152,11 +176,14 @@
         <input
           id="create-group-group-name"
           name="group-name"
+          aria-required="true"
+          :aria-invalid="!!groupNameErrors?.length"
+          :aria-describedby="groupNameErrors?.length ? 'create-group-name-errors' : undefined"
           :class="groupNameErrors?.length ? 'invalid' : 'valid'"
           placeholder="Group name"
           maxlength="16"
         />
-        <div class="validation-error">
+        <div id="create-group-name-errors" class="validation-error">
           <template v-for="(error, index) in groupNameErrors" :key="error">
             <br v-if="index > 0" />
             {{ error }}
@@ -169,12 +196,20 @@
         <p>Choose your group size. You can change it later.</p>
         <label for="group-member-count">Group size</label>
         <div :class="['select-container', memberCountErrors?.length ? 'invalid' : 'valid']">
-          <select id="group-member-count" name="group-member-count" value="0" @change="updateMemberCount">
+          <select
+            id="group-member-count"
+            name="group-member-count"
+            aria-required="true"
+            :aria-invalid="!!memberCountErrors?.length"
+            :aria-describedby="memberCountErrors?.length ? 'create-group-size-errors' : undefined"
+            value="0"
+            @change="updateMemberCount"
+          >
             <option value="0" disabled>Select an option</option>
             <option v-for="count in [2, 3, 4, 5]" :key="count" :value="count">{{ count }} members</option>
           </select>
         </div>
-        <div class="validation-error">
+        <div id="create-group-size-errors" class="validation-error">
           <template v-for="(error, index) in memberCountErrors" :key="error">
             <br v-if="index > 0" />
             {{ error }}
@@ -191,12 +226,14 @@
           <input
             aria-required="true"
             :id="`create-group-member-name-${index}`"
+            :aria-invalid="!!getMemberErrors(index)?.length"
+            :aria-describedby="getMemberErrors(index)?.length ? `create-group-member-errors-${index}` : undefined"
             :class="getMemberErrors(index)?.length ? 'invalid' : 'valid'"
             placeholder="Member name"
             name="member-name"
             maxlength="16"
           />
-          <div class="validation-error">
+          <div :id="`create-group-member-errors-${index}`" class="validation-error">
             <template v-for="(error, errorIndex) in getMemberErrors(index)" :key="error">
               <br v-if="errorIndex > 0" />
               {{ error }}
@@ -208,7 +245,7 @@
       <button :disabled="pending" class="men-button button-primary" type="submit">Create your group</button>
       <p class="auth-footnote">Already part of a group? <RouterLink to="/login">Sign in</RouterLink></p>
 
-      <div v-if="formState.type === 'Pending' && formState.serverErrors?.length" class="validation-error">
+      <div v-if="formState.type === 'Pending' && formState.serverErrors?.length" class="validation-error" role="alert">
         <template v-for="(error, index) in formState.serverErrors" :key="error">
           <br v-if="index > 0" />
           {{ error }}

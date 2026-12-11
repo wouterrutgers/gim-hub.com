@@ -14,13 +14,14 @@ export async function fetchCreateGroup(groupName, memberNames) {
       member_names: memberNames,
     }),
     headers: {
+      Accept: "application/json",
       "Content-Type": "application/json",
     },
     method: "POST",
   });
 
   if (!response.ok) {
-    throw new Error("CreateGroup HTTP response was not OK");
+    throw new Error("Could not create your group. Please try again.", { cause: response });
   }
 
   return credentialsSchema.parseAsync(await response.json());

@@ -96,12 +96,16 @@
 }
 
 .homepage-demo-link {
-  padding: 12px 28px;
+  padding: 0 28px;
   color: var(--muted);
   font-size: 12px;
 }
 
 .homepage-demo-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  vertical-align: middle;
   color: var(--orange);
 }
 

@@ -8,6 +8,7 @@ import { clearCachedPlayerPreferences } from "./cached-player-preferences";
 const LOCAL_STORAGE_KEY_GROUP_NAME = "groupName";
 const LOCAL_STORAGE_KEY_GROUP_TOKEN = "groupToken";
 const LOCAL_STORAGE_KEY_SAVED_GROUPS = "savedGroups";
+const SESSION_STORAGE_KEY_DEMO = "demoSession";
 const credentialsSchema = z.object({
   name: z.string().min(1),
   token: z.string().min(1),
@@ -41,7 +42,7 @@ export const useApiStore = defineStore("api", function createApiStore() {
     validator: validateCredential,
   });
   const client = shallowRef();
-  const isDemo = ref(false);
+  const isDemo = ref(sessionStorage.getItem(SESSION_STORAGE_KEY_DEMO) === "true");
   const savedGroups = ref(readSavedGroups());
 
   const storedCredentials = computed(function getStoredCredentials() {
@@ -80,6 +81,7 @@ export const useApiStore = defineStore("api", function createApiStore() {
   function disconnect() {
     client.value = undefined;
     isDemo.value = false;
+    sessionStorage.removeItem(SESSION_STORAGE_KEY_DEMO);
   }
 
   async function logInLive(credentialsToUse = storedCredentials.value) {
@@ -102,12 +104,14 @@ export const useApiStore = defineStore("api", function createApiStore() {
     saveGroup(credentialsToUse);
     client.value = new LiveClient(credentialsToUse);
     isDemo.value = false;
+    sessionStorage.removeItem(SESSION_STORAGE_KEY_DEMO);
   }
 
   async function logInDemo() {
     const { default: DemoClient } = await import("../api/demo-client");
     client.value = new DemoClient();
     isDemo.value = true;
+    sessionStorage.setItem(SESSION_STORAGE_KEY_DEMO, "true");
   }
 
   function removeSavedGroup(credentialsToRemove) {

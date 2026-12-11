@@ -24,7 +24,7 @@ export function wantedItemId(itemId) {
   return variants.get(itemId) ?? itemId;
 }
 
-function stockItemIds(itemId) {
+export function wantedStockItemIds(itemId) {
   const baseId = wantedItemId(itemId);
 
   return [...new Set([itemId, baseId, ...(equivalents[baseId] ?? [])])];
@@ -39,7 +39,7 @@ function stockQuantity(groupItems, itemId) {
 }
 
 export function wantedOwnedQuantity(groupItems, itemId) {
-  return stockItemIds(itemId).reduce((quantity, id) => quantity + stockQuantity(groupItems, id), 0);
+  return wantedStockItemIds(itemId).reduce((quantity, id) => quantity + stockQuantity(groupItems, id), 0);
 }
 
 export function wantedItemProgress(groupItems, { item_id: itemId, target_quantity: target }) {
@@ -49,7 +49,7 @@ export function wantedItemProgress(groupItems, { item_id: itemId, target_quantit
 }
 
 export function wantedMaterialPlan(groupItems, recipes, itemId, quantity, choices, expanded) {
-  const targetIds = new Set(stockItemIds(itemId));
+  const targetIds = new Set(wantedStockItemIds(itemId));
   // Existing copies of the target already count towards the goal.
   const available = new Map([...targetIds].map((id) => [id, 0n]));
   const surplus = new Map();

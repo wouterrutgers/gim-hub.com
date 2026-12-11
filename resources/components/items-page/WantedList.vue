@@ -24,6 +24,7 @@
   const SEARCH_LIMIT = 12;
   const NEW_CATEGORY = Symbol("New group");
   const props = defineProps({ active: Boolean });
+  const emit = defineEmits(["showOwners"]);
   const apiStore = useApiStore();
   const gameDataStore = useGameDataStore();
   const groupStore = useGroupStore();
@@ -108,6 +109,11 @@
 
   function itemIcon(itemId) {
     return composeItemIconHref({ itemID: itemId, quantity: 1 }, catalogue.value?.get(itemId));
+  }
+
+  function showOwners(event, goal) {
+    event.currentTarget.focus({ preventScroll: true });
+    emit("showOwners", goal);
   }
 
   const goalsByCategory = computed(function groupGoals() {
@@ -833,6 +839,9 @@
         goalsLoaded.value = false;
         saving.value = false;
         listStatus.value = "";
+        editing.value = false;
+        categoryEditor.value = null;
+        categoryError.value = "";
       }
 
       if (!active || !client) {
@@ -843,9 +852,6 @@
       let refreshing = false;
 
       if (!saving.value) {
-        editing.value = false;
-        categoryEditor.value = null;
-        categoryError.value = "";
         reordering.value = false;
         reorderError.value = "";
       }
@@ -1282,7 +1288,17 @@
                       {{ wantedSeasonalLabel(goal.item_id) }}
                     </small>
                     <div class="wanted-note">
-                      <template v-if="goal.owned !== undefined">{{ goal.owned.toLocaleString() }} owned / </template
+                      <button
+                        v-if="goal.owned > 0"
+                        type="button"
+                        class="wanted-owned orange-link"
+                        aria-haspopup="dialog"
+                        :aria-label="`${goal.owned.toLocaleString()} owned. Show owners of ${goal.name}`"
+                        @click="showOwners($event, goal)"
+                        v-text="`${goal.owned.toLocaleString()} owned`"
+                      />
+                      <template v-else-if="goal.owned === 0">0 owned</template>
+                      <template v-if="goal.owned !== undefined"> / </template
                       >{{ goal.target_quantity.toLocaleString() }} wanted
                     </div>
                   </div>

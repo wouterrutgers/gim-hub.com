@@ -165,6 +165,10 @@ async function restoreStoredSession(apiStore) {
 async function prepareRoute(to) {
   const apiStore = useApiStore();
 
+  if (apiStore.isDemo && !apiStore.client && !to.path.startsWith("/demo")) {
+    await apiStore.logInDemo();
+  }
+
   if (to.path.startsWith("/group") && !apiStore.client) {
     if (!(await restoreStoredSession(apiStore))) {
       return "/";

@@ -1,10 +1,11 @@
 <script setup>
-  import { computed, nextTick, ref, watch } from "vue";
+  import { computed, nextTick, onMounted, ref, watch } from "vue";
   import { useRoute } from "vue-router";
   import { useApiStore } from "../../stores/api";
   import { usePlayerPreferencesStore } from "../../stores/player-preferences";
   import { useSettingsStore } from "../../stores/settings";
   import AppNavigation from "../app-navigation/AppNavigation.vue";
+  import { openModalCount } from "../modal/use-modal";
   import ActivityFeed from "../player-activity/ActivityFeed.vue";
   import PlayerPreferences from "../player-preferences/PlayerPreferences.vue";
   import WrappedInvitation from "../wrapped/WrappedInvitation.vue";
@@ -46,6 +47,15 @@
   const activityToggle = ref();
   const mainContent = ref();
 
+  function focusMainContent() {
+    if (!openModalCount.value) {
+      mainContent.value.focus({ preventScroll: true });
+    }
+  }
+
+  onMounted(focusMainContent);
+  watch(() => route.path, focusMainContent, { flush: "post" });
+
   async function openActivitySidebar() {
     settingsStore.setShowActivitySidebar(true);
     await nextTick();
@@ -80,6 +90,9 @@
     :class="{ 'map-workspace': isMapPage, 'translucent-page-background': settingsStore.pageBackgroundOpacity < 100 }"
     :style="{ '--page-background-opacity': `${settingsStore.pageBackgroundOpacity}%` }"
   >
+    <a class="skip-to-content men-button" href="#main-content" @click.prevent="focusMainContent">
+      Skip to group content
+    </a>
     <AppNavigation :group-name="groupName" />
     <aside v-if="props.showPanels" class="group-rail" aria-label="Your group">
       <SidePanels />
@@ -87,7 +100,7 @@
     <main id="main-content" ref="mainContent" class="pointer-passthrough" :aria-label="pageName" tabindex="-1">
       <PlayerPreferences />
       <PluginWarnings />
-      <WrappedInvitation @dismiss="mainContent.focus({ preventScroll: true })" />
+      <WrappedInvitation @dismiss="focusMainContent" />
       <div class="workspace-page pointer-passthrough">
         <slot />
       </div>

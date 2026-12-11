@@ -8,6 +8,19 @@
   pointer-events: none;
 }
 
+.skip-to-content {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  pointer-events: auto;
+}
+
+.skip-to-content:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
 #main-content {
   display: flex;
   position: relative;

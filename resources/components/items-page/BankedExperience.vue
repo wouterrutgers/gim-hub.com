@@ -456,7 +456,9 @@
           <span>Skill</span>
           <span class="select-container">
             <select :value="selectedSkill.skill" @change="selectSkill($event.target.value)">
-              <option v-for="{ skill } in estimates" :key="skill">{{ skill }}</option>
+              <option v-for="{ skill, total } in estimates" :key="skill" :value="skill">
+                {{ skill }} ({{ experienceFormat.format(Math.floor(total)) }} XP)
+              </option>
             </select>
           </span>
         </label>
@@ -544,13 +546,20 @@
                 <thead>
                   <tr>
                     <th scope="col">Member</th>
-                    <th v-if="!equalGains && syncedProjections.length" scope="col">Banked XP</th>
+                    <th v-if="!equalGains && syncedProjections.length" class="banked-member-gain-heading" scope="col">
+                      Banked XP
+                    </th>
                     <th scope="col">Level projection</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="row in memberProjections" :key="row.name">
-                    <th scope="row">{{ row.name }}</th>
+                    <th scope="row">
+                      {{ row.name }}
+                      <small v-if="row.total !== undefined && !equalGains" class="banked-member-gain-inline">
+                        +{{ experienceFormat.format(Math.floor(row.total)) }} banked XP
+                      </small>
+                    </th>
                     <td v-if="row.currentXp === undefined" :colspan="!equalGains && syncedProjections.length ? 2 : 1">
                       Waiting for skill data
                     </td>

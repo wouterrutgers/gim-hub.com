@@ -21,44 +21,56 @@ describe("router", function describeRouter() {
     setActivePinia(createTestPinia());
   });
 
-  it("opens the demo before redirecting to group items", async function testDemoRoute() {
-    const apiStore = useApiStore();
-    vi.spyOn(apiStore, "logInDemo").mockImplementation(async function logInDemo() {
-      apiStore.client = {};
-      apiStore.isDemo = true;
-    });
+  it("opens the demo and restores its current view on reload even with a saved group", async function testDemoRoute() {
+    storeCredentials();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
     const router = createTestRouter();
 
     await router.push("/demo");
 
-    expect(apiStore.isDemo).toBe(true);
+    expect(useApiStore().isDemo).toBe(true);
     expect(router.currentRoute.value.path).toBe("/group/items");
+    await router.push("/group/items?view=wanted");
+
+    setActivePinia(createTestPinia());
+    const restored = createTestRouter();
+    await restored.push(router.currentRoute.value.fullPath);
+
+    expect(restored.currentRoute.value.fullPath).toBe("/group/items?view=wanted");
+    expect(useApiStore().credentials.name).toBe("Demo Group");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("disconnects a demo session during logout", async function testDemoLogout() {
+  it("disconnects the demo and keeps the saved group available after logout", async function testDemoLogout() {
+    storeCredentials();
     const apiStore = useApiStore();
-    apiStore.client = {};
-    apiStore.isDemo = true;
     const router = createTestRouter();
+    await router.push("/demo");
 
     await router.push("/logout");
 
     expect(apiStore.client).toBeUndefined();
     expect(apiStore.isDemo).toBe(false);
     expect(router.currentRoute.value.path).toBe("/");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+    setActivePinia(createTestPinia());
+    await createTestRouter().push("/group/items");
+
+    expect(useApiStore().credentials.name).toBe("Group name");
   });
 
-  it("restores a stored session before opening an authenticated route", async function testSessionRestore() {
+  it("restores the live group after switching out of the demo", async function testSessionRestore() {
     storeCredentials();
-    const apiStore = useApiStore();
-    vi.spyOn(apiStore, "logInLive").mockImplementation(async function logInLive() {
-      apiStore.client = {};
-    });
-    const router = createTestRouter();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+    await createTestRouter().push("/demo");
+    await useApiStore().logInLive();
 
+    setActivePinia(createTestPinia());
+    const router = createTestRouter();
     await router.push("/group/history");
 
-    expect(apiStore.client).toBeDefined();
+    expect(useApiStore().credentials.name).toBe("Group name");
     expect(router.currentRoute.value.path).toBe("/group/history");
   });
 

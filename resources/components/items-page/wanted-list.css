@@ -41,6 +41,37 @@
   color: var(--muted);
 }
 
+.wanted-owned {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.items-page-tutorial-window.wanted-owners-window {
+  width: min(28rem, calc(100vw - 32px));
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.wanted-owners-content {
+  display: grid;
+  gap: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.wanted-owners-content .items-page-panel.rsborder {
+  grid-template: "heading" auto "owners" auto "prices" auto / minmax(0, 1fr);
+}
+
+.wanted-owners-content .items-page-panel-top,
+.wanted-owners-content .items-page-panel-quantity-breakdown {
+  max-width: none;
+}
+
+.wanted-owners-content .items-page-panel + .items-page-panel {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
 .wanted-status:empty {
   position: absolute;
 }
@@ -565,6 +596,12 @@ summary.wanted-material-row:hover {
 }
 
 @media (pointer: coarse) {
+  .wanted-owned {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .wanted-goal-row .men-button.wanted-edit,
   .wanted-section-toggle,
   .wanted-ingredients summary {

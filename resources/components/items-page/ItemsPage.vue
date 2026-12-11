@@ -2,6 +2,8 @@
   import { computed, nextTick, ref, watch, watchPostEffect } from "vue";
   import { useRoute } from "vue-router";
   import * as Member from "../../game/member";
+  import { wantedStockItemIds } from "../../game/wanted-items";
+  import { useApiStore } from "../../stores/api";
   import { useGameDataStore } from "../../stores/game-data";
   import { useGroupStore } from "../../stores/group";
   import { useSettingsStore } from "../../stores/settings";
@@ -20,6 +22,7 @@
   import ItemsPageTutorialWindow from "./ItemsPageTutorialWindow.vue";
   import StorageLog from "./StorageLog.vue";
   import WantedList from "./WantedList.vue";
+  import WantedOwnersWindow from "./WantedOwnersWindow.vue";
   import "./items-page.css";
 
   const ItemSortCategories = [
@@ -39,6 +42,7 @@
     { label: "Banked XP", value: "banked-xp" },
   ];
 
+  const apiStore = useApiStore();
   const gameDataStore = useGameDataStore();
   const groupStore = useGroupStore();
   const settingsStore = useSettingsStore();
@@ -62,6 +66,7 @@
   });
   const gearscapeExportStatus = ref("idle");
   const filtersExpanded = ref(false);
+  const filtersButton = ref();
   const activeView = computed(function getActiveView() {
     return itemsViews.find(function matchesRoute(view) {
       return view.value === route.query.view;
@@ -72,6 +77,11 @@
   });
   const bankView = computed(function getBankView() {
     return activeView.value === undefined;
+  });
+  const noMemberFilter = new Set();
+  const ownershipGoal = ref();
+  watch([wantedView, () => apiStore.client], function closeOwnersOnNavigation() {
+    ownershipGoal.value = undefined;
   });
   const itemBank = ref();
   const wantedList = ref();
@@ -109,44 +119,59 @@
     );
   });
 
-  const itemAggregates = computed(function getItemAggregates() {
-    const aggregates = { totalHighAlch: 0, totalGEPrice: 0, filteredItems: [] };
+  function bankItem(itemID, breakdownByMember, members, container) {
     const itemData = gameDataStore.gameData.items;
-    const grandExchangeData = gameDataStore.gameData.gePrices;
-    const itemTags = gameDataStore.gameData.itemTags;
+    const itemDatum = itemData?.get(itemID);
 
-    for (const [itemID, breakdownByMember] of groupStore.items) {
-      const itemDatum = itemData?.get(itemID);
+    if (!itemDatum || !breakdownByMember) {
+      return;
+    }
 
-      if (!itemDatum || !itemMatchesSearch(itemID, itemDatum, itemTags)) {
-        continue;
-      }
+    const owners = Member.itemQuantityBreakdown(breakdownByMember, members, container);
+    const totalQuantity = owners.reduce((total, owner) => total + owner.quantity, 0);
 
-      const owners = Member.itemQuantityBreakdown(breakdownByMember, memberFilter.value, containerFilter.value);
-      const totalQuantity = owners.reduce(function sumQuantities(total, owner) {
-        return total + owner.quantity;
-      }, 0);
-
-      if (totalQuantity <= 0) {
-        continue;
-      }
-
-      const highAlch = mappedHighAlch(itemID, itemData);
-      const alchable = mappedAlchable(itemID, itemData);
-      const grandExchangePrice = mappedGEPrice(itemID, grandExchangeData, itemData);
-      aggregates.totalHighAlch += totalQuantity * highAlch;
-      aggregates.totalGEPrice += totalQuantity * grandExchangePrice;
-      aggregates.filteredItems.push({
+    if (totalQuantity > 0) {
+      return {
         itemID,
         itemName: itemDatum.name,
         breakdownByMember,
         owners,
         totalQuantity,
-        gePrice: grandExchangePrice,
-        highAlch,
-        alchable,
+        gePrice: mappedGEPrice(itemID, gameDataStore.gameData.gePrices, itemData),
+        highAlch: mappedHighAlch(itemID, itemData),
+        alchable: mappedAlchable(itemID, itemData),
         imageURL: composeItemIconHref({ itemID, quantity: totalQuantity }, itemDatum),
-      });
+      };
+    }
+  }
+
+  const ownedVariants = computed(function getOwnedVariants() {
+    return wantedStockItemIds(ownershipGoal.value.item_id)
+      .map((id) => bankItem(id, groupStore.items.get(id), noMemberFilter, "All"))
+      .filter(Boolean);
+  });
+
+  const itemAggregates = computed(function getItemAggregates() {
+    const aggregates = { totalHighAlch: 0, totalGEPrice: 0, filteredItems: [] };
+    const { items, itemTags } = gameDataStore.gameData;
+
+    for (const [itemID, breakdownByMember] of groupStore.items) {
+      const itemDatum = items?.get(itemID);
+
+      if (!itemDatum || !itemMatchesSearch(itemID, itemDatum, itemTags)) {
+        continue;
+      }
+
+      const item = bankItem(itemID, breakdownByMember, memberFilter.value, containerFilter.value);
+
+      if (item) {
+        aggregates.filteredItems.push(item);
+        aggregates.totalHighAlch += item.totalQuantity * item.highAlch;
+
+        if (item.gePrice > 0) {
+          aggregates.totalGEPrice += item.totalQuantity * item.gePrice;
+        }
+      }
     }
 
     return aggregates;
@@ -227,11 +252,20 @@
     setSelectedItemIdentifier(selectedItemIdentifier.value === identifier ? undefined : identifier);
     await nextTick();
 
-    const details = selectedItemDetails.value;
+    selectedItemDetails.value?.focus();
+  }
 
-    if (details && details.getBoundingClientRect().bottom > window.innerHeight) {
-      details.scrollIntoView({ block: "nearest" });
-    }
+  async function returnToResults() {
+    const identifier = selectedItemIdentifier.value;
+    filtersExpanded.value = false;
+    setSelectedItemIdentifier(undefined);
+    await nextTick();
+    itemBank.value.focusItem(identifier);
+  }
+
+  function closeFilters() {
+    filtersExpanded.value = false;
+    filtersButton.value.focus();
   }
 
   const gearscapeExportLabel = computed(function getGearscapeExportLabel() {
@@ -398,6 +432,7 @@
     setMemberFilterUserString(undefined);
     setSortCategory(undefined);
     setContainerFilter(undefined);
+    filtersButton.value.focus();
   }
 
   async function copyItemsForGearscape() {
@@ -475,6 +510,18 @@
     :component-props="tutorialModalProps"
     @close="closeTutorialModal"
   />
+  <Modal
+    v-if="ownershipGoal"
+    :open="true"
+    :component="WantedOwnersWindow"
+    :component-props="{
+      itemName: ownershipGoal.name,
+      items: ownedVariants,
+      pinnedItems,
+      onTogglePin: togglePin,
+    }"
+    @close="ownershipGoal = undefined"
+  />
 
   <header class="items-page-header">
     <nav class="items-view-toggle" aria-label="Items views">
@@ -504,7 +551,10 @@
     >
       <div>
         <span>GE</span>
-        <strong>{{ itemAggregates.totalGEPrice.toLocaleString() }} <small>gp</small></strong>
+        <strong v-if="itemAggregates.totalGEPrice > 0">
+          {{ itemAggregates.totalGEPrice.toLocaleString() }} <small>gp</small>
+        </strong>
+        <strong v-else>n/a</strong>
       </div>
       <div>
         <span>High alch</span>
@@ -512,7 +562,7 @@
       </div>
     </div>
   </header>
-  <WantedList v-show="wantedView" ref="wantedList" :active="wantedView" />
+  <WantedList v-show="wantedView" ref="wantedList" :active="wantedView" @show-owners="ownershipGoal = $event" />
   <BankedExperience v-if="activeView === 'banked-xp'" ref="bankedExperience" />
   <StorageLog v-if="activeView === 'storage-log'" ref="storageLog" />
 
@@ -540,6 +590,7 @@
           />
           <button
             id="items-page-filters-button"
+            ref="filtersButton"
             class="men-button"
             type="button"
             :aria-expanded="filtersExpanded"
@@ -551,7 +602,9 @@
           </button>
         </div>
         <div class="items-result-controls">
-          <span class="items-result-count">{{ itemAggregates.filteredItems.length.toLocaleString() }} items</span>
+          <span class="items-result-count">
+            {{ sortedItems.length.toLocaleString() }} {{ sortedItems.length === 1 ? "item" : "items" }}
+          </span>
           <div class="items-view-toggle" role="group" aria-label="Item display">
             <button
               type="button"
@@ -575,7 +628,7 @@
         </div>
       </div>
 
-      <div id="items-page-filters" class="items-page-utility" :hidden="!filtersExpanded">
+      <div id="items-page-filters" class="items-page-utility" :hidden="!filtersExpanded" @keydown.esc="closeFilters">
         <div class="items-filter-fields">
           <label class="items-filter-label">
             Sort by
@@ -631,6 +684,9 @@
         </div>
 
         <div class="items-filter-actions">
+          <button type="button" class="items-show-results men-button button-primary" @click="closeFilters">
+            Show results
+          </button>
           <button
             v-if="hasActiveFilters"
             id="items-page-reset-filters-button"
@@ -661,7 +717,8 @@
     </div>
 
     <p v-if="sortedItems.length === 0" class="items-empty">
-      No items match these filters. Try another search or reset your filters.
+      No items match these filters.
+      <button v-if="hasActiveFilters" type="button" class="men-button" @click="resetFilters">Reset filters</button>
     </p>
 
     <ItemBank
@@ -685,7 +742,10 @@
       ref="selectedItemDetails"
       class="item-inspector"
       aria-label="Selected item details"
+      tabindex="-1"
+      @keydown.esc="returnToResults"
     >
+      <button type="button" class="item-inspector-back men-button" @click="returnToResults">Back to results</button>
       <ItemPanel
         :item-name="selectedItem.itemName"
         :item-i-d="selectedItem.itemID"

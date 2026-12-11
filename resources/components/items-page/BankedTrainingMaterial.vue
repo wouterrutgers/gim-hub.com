@@ -15,7 +15,38 @@
   const emit = defineEmits(["choose-method", "toggle-excluded"]);
   const materialsOpen = ref(false);
   const materialName = computed(() => props.itemName(props.row.itemId));
-  const shortfalls = computed(() => props.row.materials.filter(({ missing }) => missing > 0));
+  const shortfall = computed(() => {
+    const { excluded, locked, method, usedElsewhere, ownershipLimited, materials } = props.row;
+
+    if (excluded) {
+      return "";
+    }
+
+    if (locked) {
+      const [skill, level] = method.lock;
+
+      return `Requires ${skill || props.skill} level ${level}`;
+    }
+
+    if (usedElsewhere) {
+      return "Used by other methods in this plan";
+    }
+
+    if (ownershipLimited) {
+      return "Remaining untradeable supplies are held by different players";
+    }
+
+    const shortages = materials.filter(({ missing }) => missing > 0);
+
+    if (!shortages.length) {
+      return "";
+    }
+
+    const [{ missing, itemId }] = shortages;
+    const more = shortages.length > 1 ? `, plus ${shortages.length - 1} more` : "";
+
+    return `${props.format.format(missing)} × ${props.itemName(itemId)} missing${more}`;
+  });
 
   function chooseMethod(event) {
     const value = event.target.value;
@@ -74,17 +105,8 @@
       </div>
     </div>
 
-    <p
-      v-if="!row.excluded && (row.locked || row.usedElsewhere || row.ownershipLimited || shortfalls.length)"
-      class="banked-training-shortfall"
-    >
-      <span v-if="row.locked">Requires {{ row.method.lock[0] || skill }} level {{ row.method.lock[1] }}</span>
-      <span v-else-if="row.usedElsewhere">Used by other methods in this plan</span>
-      <span v-else-if="row.ownershipLimited">Remaining untradeable supplies are held by different players</span>
-      <span v-else>
-        {{ format.format(shortfalls[0].missing) }} × {{ itemName(shortfalls[0].itemId) }} missing
-        <template v-if="shortfalls.length > 1">, plus {{ shortfalls.length - 1 }} more</template>
-      </span>
+    <p v-if="shortfall" class="banked-training-shortfall">
+      <span>{{ shortfall }}</span>
     </p>
 
     <details class="banked-training-ingredients" @toggle="materialsOpen = $event.target.open">

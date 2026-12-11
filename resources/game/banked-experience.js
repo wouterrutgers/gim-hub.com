@@ -124,6 +124,14 @@ function availableIngredient(method, index, stock) {
   return banked + jugs * ingredientUnitsPerItem;
 }
 
+function canUseMethod(method, selected, excluded) {
+  const selectedIndex = selected.get(method.primary);
+
+  return (
+    !method.lock && !excluded?.has(method.primary) && (selectedIndex === undefined || selectedIndex === method.index)
+  );
+}
+
 function preparationExperience(methods, selected, players, stock, excluded, itemData) {
   const recipesByPrimary = Map.groupBy(methods, ({ primary }) => primary);
   const preparations = new Map();
@@ -135,12 +143,11 @@ function preparationExperience(methods, selected, players, stock, excluded, item
 
     const [product, quantity] = method.output;
     const nextRecipes = recipesByPrimary.get(product) ?? [];
-    const selectedIndex = selected.get(product);
     function followUpRate(availableStock) {
       return Math.max(
         0,
         ...nextRecipes.map(function achievableRate(next) {
-          if (excluded?.has(product) || next.lock || (selectedIndex !== undefined && selectedIndex !== next.index)) {
+          if (!canUseMethod(next, selected, excluded)) {
             return 0;
           }
 
@@ -245,6 +252,20 @@ function availableBatches(method, stock) {
   );
 }
 
+function prepareWine(method, batches, player, produced) {
+  const [wineId, units] = method.costs[1];
+  const banked = player.get(wineId) ?? 0;
+  const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - 1e-9));
+
+  for (const [itemId, quantity] of method.wineIngredients) {
+    player.spend(itemId, jugs * quantity * ingredientUnitsPerItem);
+  }
+
+  method.preparedWine += jugs;
+  player.add(wineId, jugs * ingredientUnitsPerItem);
+  produced.set(wineId, (produced.get(wineId) ?? 0) + jugs);
+}
+
 function allocate(supplies, methods, { choices, excluded, includeOutputs = true, itemData }) {
   const { total: stock, players } = trainingStocks(supplies, itemData);
   const produced = new Map();
@@ -277,18 +298,11 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true,
     producedIngredients = false;
 
     for (const method of methods) {
-      const selectedIndex = selected.get(method.primary);
-
       if (
-        method.lock ||
-        excluded?.has(method.primary) ||
+        !canUseMethod(method, selected, excluded) ||
         (!includeOutputs && !method.experience) ||
-        (selectedIndex !== undefined && selectedIndex !== method.index)
+        !stock.get(method.primary)
       ) {
-        continue;
-      }
-
-      if (!stock.get(method.primary)) {
         continue;
       }
 
@@ -304,17 +318,7 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true,
         }
 
         if (method.wineIngredients) {
-          const [wineId, units] = method.costs[1];
-          const banked = player.get(wineId) ?? 0;
-          const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - 1e-9));
-
-          for (const [itemId, quantity] of method.wineIngredients) {
-            player.spend(itemId, jugs * quantity * ingredientUnitsPerItem);
-          }
-
-          method.preparedWine += jugs;
-          player.add(wineId, jugs * ingredientUnitsPerItem);
-          produced.set(wineId, (produced.get(wineId) ?? 0) + jugs);
+          prepareWine(method, batches, player, produced);
         }
 
         for (const [itemId, units] of method.costs) {

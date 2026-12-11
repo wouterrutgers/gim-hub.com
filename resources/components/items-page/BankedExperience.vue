@@ -64,6 +64,10 @@
     key: "banked-experience-demonic-offering",
     validator: (value) => value === "true",
   });
+  const [collectSlime, setCollectSlime] = useLocalStorage({
+    key: "banked-experience-collect-slime",
+    validator: (value) => value === "true",
+  });
   const [includeOutputs, setIncludeOutputs] = useLocalStorage({
     key: "banked-experience-include-outputs",
     validator: (value) => value !== "false",
@@ -111,6 +115,7 @@
   });
   const trainingOptions = computed(() => ({
     altar: altar.value,
+    collectSlime: collectSlime.value,
     gear: gear.value,
     outfits: outfits.value,
     demonicOffering: demonicOffering.value,
@@ -120,7 +125,14 @@
   );
 
   const memberSkills = useMemberSkills(() => member.value);
-  const supplies = computed(() => bankedSupplies(groupStore.items, member.value, catalogue.value?.aliases));
+  const supplies = computed(() =>
+    bankedSupplies(
+      groupStore.items,
+      member.value,
+      catalogue.value?.aliases,
+      member.value ? undefined : gameDataStore.gameData.items,
+    ),
+  );
   function skillLevels(experienceBySkill) {
     return Object.fromEntries(
       Object.entries(experienceBySkill ?? {}).map(([skill, experience]) => [
@@ -132,6 +144,7 @@
 
   function estimateSkill(skill, methods, levels, temporaryBoost, availableSupplies) {
     return calculateSkillExperience(availableSupplies, methods, {
+      itemData: gameDataStore.gameData.items,
       choices: choices.get(skill),
       level: levels?.[skill],
       levels,
@@ -143,7 +156,7 @@
   }
 
   const estimates = computed(function calculateEstimates() {
-    if (!groupStore.loaded || !trainingCatalogue.value) {
+    if (!groupStore.loaded || !gameDataStore.gameData.items || !trainingCatalogue.value) {
       return [];
     }
 
@@ -457,7 +470,9 @@
                 <p class="banked-experience-total">
                   <strong>{{ experienceFormat.format(Math.floor(selectedSkill.total)) }}</strong> <span>banked XP</span>
                 </p>
-                <p v-if="!member" class="banked-experience-caption">Assumes the required skill levels.</p>
+                <p v-if="!member" class="banked-experience-caption">
+                  Assumes the required skill levels. Only tradeable supplies can be shared between players.
+                </p>
                 <p v-else-if="selectedSkill.level === undefined" class="banked-experience-caption">
                   Waiting for this player's skill levels.
                 </p>
@@ -570,6 +585,14 @@
                     @change="updateTrainingOption(setDemonicOffering, $event.target.checked)"
                   />
                   Demonic Offering
+                </label>
+                <label class="banked-training-checkbox">
+                  <input
+                    type="checkbox"
+                    :checked="collectSlime"
+                    @change="updateTrainingOption(setCollectSlime, $event.target.checked)"
+                  />
+                  Assume missing buckets of slime will be collected
                 </label>
                 <p v-if="altar === 'wilderness'" class="banked-experience-caption">
                   The altar saves bones 50% of the time. XP is shown as an average.

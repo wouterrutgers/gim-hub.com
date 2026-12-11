@@ -57,6 +57,12 @@ export function bankedSupplies(groupItems, memberName, aliases = {}, groupItemDa
         const supply = supplies.get(itemId) ?? { quantity: 0, locations: [] };
         supply.locations.push({ owner, container, quantity: stored, itemId: sourceId });
         supply.quantity += stored * units;
+
+        if (!memberName && groupItemData && owner !== "@SHARED" && !groupItemData.get(sourceId)?.tradeable) {
+          supply.owned ??= new Map();
+          supply.owned.set(owner, (supply.owned.get(owner) ?? 0) + stored * units);
+        }
+
         supplies.set(itemId, supply);
       }
     }
@@ -118,9 +124,9 @@ function availableIngredient(method, index, stock) {
   return banked + jugs * ingredientUnitsPerItem;
 }
 
-function preparationExperience(methods, selected, stock, excluded) {
+function preparationExperience(methods, selected, players, stock, excluded, itemData) {
   const recipesByPrimary = Map.groupBy(methods, ({ primary }) => primary);
-  const experienceByMethod = new Map();
+  const preparations = new Map();
 
   for (const method of methods) {
     if (method.experience || !method.output) {
@@ -130,24 +136,36 @@ function preparationExperience(methods, selected, stock, excluded) {
     const [product, quantity] = method.output;
     const nextRecipes = recipesByPrimary.get(product) ?? [];
     const selectedIndex = selected.get(product);
-    const bestExperience = Math.max(
-      0,
-      ...nextRecipes.map(function achievableRate(next) {
-        if (excluded?.has(product) || next.lock || (selectedIndex !== undefined && selectedIndex !== next.index)) {
-          return 0;
-        }
+    function followUpRate(availableStock) {
+      return Math.max(
+        0,
+        ...nextRecipes.map(function achievableRate(next) {
+          if (excluded?.has(product) || next.lock || (selectedIndex !== undefined && selectedIndex !== next.index)) {
+            return 0;
+          }
 
-        const hasSecondaries = next.costs
-          .slice(1)
-          .every(([, units], index) => availableIngredient(next, index + 1, stock) >= units);
+          const hasSecondaries = next.costs
+            .slice(1)
+            .every(([, units], index) => availableIngredient(next, index + 1, availableStock) >= units);
 
-        return hasSecondaries ? next.experience / next.inputs[0][1] : 0;
-      }),
-    );
-    experienceByMethod.set(method, bestExperience * quantity);
+          return hasSecondaries ? next.experience / next.inputs[0][1] : 0;
+        }),
+      );
+    }
+
+    const ranked = players
+      .map((player) => ({
+        player,
+        rate: followUpRate(itemData?.get(product)?.tradeable ? stock : player) * quantity,
+      }))
+      .sort((left, right) => right.rate - left.rate);
+    preparations.set(method, {
+      players: ranked.map(({ player }) => player),
+      experience: ranked.find(({ player }) => availableBatches(method, player) >= 1)?.rate ?? 0,
+    });
   }
 
-  return experienceByMethod;
+  return preparations;
 }
 
 function allocateCasts(method, batches, stock, castSlots) {
@@ -164,34 +182,91 @@ function allocateCasts(method, batches, stock, castSlots) {
   method.casts += castsUsed;
 
   for (const [itemId, quantity] of reagents) {
-    stock.set(itemId, (stock.get(itemId) ?? 0) - quantity * ingredientUnitsPerItem * castsUsed);
+    stock.spend(itemId, quantity * ingredientUnitsPerItem * castsUsed);
   }
 
   return allocatedBatches;
 }
 
-function allocate(supplies, methods, { choices, excluded, includeOutputs = true }) {
-  const stock = new Map(
-    [...supplies].map(([itemId, { quantity }]) => [itemId, Math.round(quantity * ingredientUnitsPerItem)]),
+function trainingStocks(supplies, itemData) {
+  const total = new Map();
+  const shared = new Map();
+  const byOwner = new Map();
+
+  for (const [itemId, { quantity, owned }] of supplies) {
+    const units = Math.round(quantity * ingredientUnitsPerItem);
+    total.set(itemId, units);
+    let sharedUnits = units;
+
+    for (const [owner, ownedQuantity] of owned ?? []) {
+      const inventory = byOwner.get(owner) ?? new Map();
+      const ownedUnits = Math.round(ownedQuantity * ingredientUnitsPerItem);
+      inventory.set(itemId, ownedUnits);
+      byOwner.set(owner, inventory);
+      sharedUnits -= ownedUnits;
+    }
+
+    shared.set(itemId, sharedUnits);
+  }
+
+  if (!byOwner.size) {
+    byOwner.set(undefined, new Map());
+  }
+
+  const players = Array.from(byOwner.values(), (inventory) => ({
+    castSlots: new Map(),
+    get(itemId) {
+      return (inventory.get(itemId) ?? 0) + (shared.get(itemId) ?? 0);
+    },
+    spend(itemId, units) {
+      const owned = inventory.get(itemId) ?? 0;
+      const used = Math.min(owned, units);
+      inventory.set(itemId, owned - used);
+      shared.set(itemId, (shared.get(itemId) ?? 0) - (units - used));
+      total.set(itemId, (total.get(itemId) ?? 0) - units);
+    },
+    add(itemId, units) {
+      const destination = itemData?.get(itemId)?.tradeable ? shared : inventory;
+      destination.set(itemId, (destination.get(itemId) ?? 0) + units);
+      total.set(itemId, (total.get(itemId) ?? 0) + units);
+    },
+  }));
+
+  return { total, players };
+}
+
+function availableBatches(method, stock) {
+  return Math.min(
+    ...method.costs.map(([, units], index) => {
+      const available = availableIngredient(method, index, stock) / units;
+
+      return index === 0 && method.modifier?.primaryConsumption ? available : Math.floor(available + 1e-9);
+    }),
   );
+}
+
+function allocate(supplies, methods, { choices, excluded, includeOutputs = true, itemData }) {
+  const { total: stock, players } = trainingStocks(supplies, itemData);
   const produced = new Map();
-  const castSlots = new Map();
   const preferred = new Map(
     methods.filter((method) => method.modifier?.preferred).map((method) => [method.primary, method.index]),
   );
   const selected = new Map([...preferred, ...choices]);
   const ingredientIds = new Set(methods.flatMap(({ inputs }) => inputs.map(([itemId]) => itemId)));
-  const preparationValues = includeOutputs ? preparationExperience(methods, selected, stock, excluded) : new Map();
+  const preparationValues = includeOutputs
+    ? preparationExperience(methods, selected, players, stock, excluded, itemData)
+    : new Map();
 
   methods.sort(function rankMethods(left, right) {
     const chosenLeft = choices.get(left.primary) === left.index;
     const chosenRight = choices.get(right.primary) === right.index;
-    const leftRate = (preparationValues.get(left) ?? left.experience) / left.inputs[0][1];
-    const rightRate = (preparationValues.get(right) ?? right.experience) / right.inputs[0][1];
+    const leftRate = (preparationValues.get(left)?.experience ?? left.experience) / left.inputs[0][1];
+    const rightRate = (preparationValues.get(right)?.experience ?? right.experience) / right.inputs[0][1];
 
     return (
       Number(chosenRight) - Number(chosenLeft) ||
       rightRate - leftRate ||
+      Number(Boolean(supplies.get(right.primary)?.owned)) - Number(Boolean(supplies.get(left.primary)?.owned)) ||
       left.preparationCoinCost - right.preparationCoinCost
     );
   });
@@ -213,54 +288,58 @@ function allocate(supplies, methods, { choices, excluded, includeOutputs = true 
         continue;
       }
 
-      let batches = Math.min(
-        ...method.costs.map(function availableBatches([, units], index) {
-          const available = availableIngredient(method, index, stock) / units;
-
-          return index === 0 && method.modifier?.primaryConsumption ? available : Math.floor(available + 1e-9);
-        }),
-      );
-
-      if (method.modifier?.cast && batches > 0) {
-        batches = allocateCasts(method, batches, stock, castSlots);
-      }
-
-      if (batches < 1e-9) {
+      if (!stock.get(method.primary)) {
         continue;
       }
 
-      if (method.wineIngredients) {
-        const [wineId, units] = method.costs[1];
-        const banked = stock.get(wineId) ?? 0;
-        const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - 1e-9));
+      for (const player of preparationValues.get(method)?.players ?? players) {
+        let batches = availableBatches(method, player);
 
-        for (const [itemId, quantity] of method.wineIngredients) {
-          stock.set(itemId, (stock.get(itemId) ?? 0) - jugs * quantity * ingredientUnitsPerItem);
+        if (method.modifier?.cast && batches > 0) {
+          batches = allocateCasts(method, batches, player, player.castSlots);
         }
 
-        method.preparedWine += jugs;
-        stock.set(wineId, banked + jugs * ingredientUnitsPerItem);
-        produced.set(wineId, (produced.get(wineId) ?? 0) + jugs);
+        if (batches < 1e-9) {
+          continue;
+        }
+
+        if (method.wineIngredients) {
+          const [wineId, units] = method.costs[1];
+          const banked = player.get(wineId) ?? 0;
+          const jugs = Math.max(0, Math.ceil((units * batches - banked) / ingredientUnitsPerItem - 1e-9));
+
+          for (const [itemId, quantity] of method.wineIngredients) {
+            player.spend(itemId, jugs * quantity * ingredientUnitsPerItem);
+          }
+
+          method.preparedWine += jugs;
+          player.add(wineId, jugs * ingredientUnitsPerItem);
+          produced.set(wineId, (produced.get(wineId) ?? 0) + jugs);
+        }
+
+        for (const [itemId, units] of method.costs) {
+          player.spend(itemId, Math.min(player.get(itemId), units * batches));
+        }
+
+        method.batches += batches;
+
+        if (includeOutputs && method.output && ingredientIds.has(method.output[0])) {
+          const [itemId, quantity] = method.output;
+          player.add(itemId, Math.round(quantity * ingredientUnitsPerItem * batches));
+          produced.set(itemId, (produced.get(itemId) ?? 0) + quantity * batches);
+          producedIngredients = true;
+
+          break;
+        }
       }
 
-      for (const [itemId, units] of method.costs) {
-        stock.set(itemId, Math.max(0, stock.get(itemId) - units * batches));
-      }
-
-      method.batches += batches;
-
-      if (includeOutputs && method.output && ingredientIds.has(method.output[0])) {
-        const [itemId, quantity] = method.output;
-        stock.set(itemId, (stock.get(itemId) ?? 0) + Math.round(quantity * ingredientUnitsPerItem * batches));
-        produced.set(itemId, (produced.get(itemId) ?? 0) + quantity * batches);
-        producedIngredients = true;
-
+      if (producedIngredients) {
         break;
       }
     }
   } while (producedIngredients);
 
-  return { stock, produced, selected, castSlots };
+  return { stock, produced, selected, players };
 }
 
 function earnedExperience(method) {
@@ -273,13 +352,27 @@ function earnedExperience(method) {
 export function calculateSkillExperience(
   supplies,
   recipes,
-  { choices = new Map(), level = Infinity, levels, boost = 0, plankMethod = "sawmill", excluded, includeOutputs } = {},
+  {
+    choices = new Map(),
+    level = Infinity,
+    levels,
+    boost = 0,
+    plankMethod = "sawmill",
+    excluded,
+    includeOutputs,
+    itemData,
+  } = {},
 ) {
   const methods = prepareMethods(recipes, { level, levels, boost, includeOutputs }).filter(
     ({ modifier }) => !modifier?.plankMethod || modifier.plankMethod === plankMethod,
   );
   const methodsByItem = Map.groupBy(methods, ({ primary }) => primary);
-  const { stock, produced, selected, castSlots } = allocate(supplies, methods, { choices, excluded, includeOutputs });
+  const { stock, produced, selected, players } = allocate(supplies, methods, {
+    choices,
+    excluded,
+    includeOutputs,
+    itemData,
+  });
   const rows = [];
   let experience = 0;
 
@@ -317,7 +410,11 @@ export function calculateSkillExperience(
         method,
         ready: method.batches * (method.output?.[1] ?? primaryPerBatch / ingredientUnitsPerItem),
         experience: rowExperience / 1000,
-        materials: describeMaterials(method, targetBatches, { supplies, stock, produced, castSlots }),
+        ownershipLimited:
+          players.length > 1 &&
+          availableBatches(method, stock) >= 1 &&
+          players.every((player) => availableBatches(method, player) < 1),
+        materials: describeMaterials(method, targetBatches, { supplies, stock, produced, players }),
         locked: Boolean(method.lock),
         excluded: excluded?.has(itemId),
         usedElsewhere: remainingPrimary === 0 && method.batches === 0,
@@ -330,7 +427,7 @@ export function calculateSkillExperience(
   return { total: experience / 1000, rows };
 }
 
-function describeMaterials(method, targetBatches, { supplies, stock, produced, castSlots }) {
+function describeMaterials(method, targetBatches, { supplies, stock, produced, players }) {
   function describeIngredient(itemId, requiredUnits, usedUnits) {
     const remainingUnits = stock.get(itemId) ?? 0;
     const initialQuantity = (supplies.get(itemId)?.quantity ?? 0) + (produced.get(itemId) ?? 0);
@@ -358,7 +455,10 @@ function describeMaterials(method, targetBatches, { supplies, stock, produced, c
 
   if (method.modifier?.cast) {
     const [spell, capacity, reagents] = method.modifier.cast;
-    const remaining = Math.max(0, targetBatches - method.batches - (castSlots.get(spell) ?? 0));
+    const remaining = Math.max(
+      0,
+      targetBatches - method.batches - players.reduce((sum, player) => sum + (player.castSlots.get(spell) ?? 0), 0),
+    );
     const casts = Math.ceil(remaining / capacity);
 
     for (const [itemId, quantity] of reagents) {

@@ -152,6 +152,59 @@ it("stacks Zealot's robes with the Wilderness altar and limits Ectofuntus to ava
   expect(ectofuntusEstimate.rows[0]).toMatchObject({ ready: 20, materials: [{ missing: 0 }, { missing: 75 }] });
 });
 
+it("projects Ectofuntus XP with collected slime for bones and bonemeal available to a player", function collectSlime() {
+  const items = new Map([
+    [536, new Map([["Alice", { Bank: 1 }]])],
+    [4261, new Map([["Alice", { Bank: 2 }]])],
+    [4286, new Map([["Bob", { Bank: 3 }]])],
+  ]);
+  const supplies = bankedSupplies(items, "Alice", aliases, new Map([[536, { tradeable: true }]]));
+  const banked = configureSkillRecipes("Prayer", recipes.Prayer, { altar: "ectofuntus" });
+  const collected = configureSkillRecipes("Prayer", recipes.Prayer, { altar: "ectofuntus", collectSlime: true });
+
+  expect(calculateSkillExperience(supplies, banked).total).toBe(0);
+  expect(calculateSkillExperience(supplies, collected).total).toBe(864);
+});
+
+it("requires one player to own both bonemeal and slime while sharing ordinary dragon bones only once", function groupOfferings() {
+  const items = new Map([
+    [4261, new Map([["Alice", { Bank: 2 }]])],
+    [
+      4286,
+      new Map([
+        ["Bob", { Bank: 2 }],
+        ["Cara", { Bank: 2 }],
+      ]),
+    ],
+    [536, new Map([["Alice", { Bank: 3 }]])],
+  ]);
+  const groupItemData = new Map([...items.keys()].map((id) => [id, itemData[id]]));
+  const methods = configureSkillRecipes("Prayer", recipes.Prayer, { altar: "ectofuntus" });
+  const estimate = () =>
+    calculateSkillExperience(bankedSupplies(items, undefined, aliases, groupItemData), methods, {
+      itemData: groupItemData,
+    });
+
+  const split = estimate();
+  expect(split.total).toBe(864);
+  expect(split.rows.find(({ itemId }) => itemId === 4261)).toMatchObject({ ready: 0, ownershipLimited: true });
+
+  items.get(4286).set("Alice", { Bank: 2 });
+  expect(estimate().total).toBe(1440);
+});
+
+it("lets the player with blessed wine turn shared dragon bones into untradeable shards", function groupPreparation() {
+  const items = new Map([
+    [29381, new Map([["Alice", { Bank: 10 }]])],
+    [536, new Map([["Alice", { Bank: 1 }]])],
+    [29386, new Map([["Bob", { Bank: 1 }]])],
+  ]);
+  const groupItemData = new Map([...items.keys()].map((id) => [id, itemData[id]]));
+  const supplies = bankedSupplies(items, undefined, aliases, groupItemData);
+
+  expect(calculateSkillExperience(supplies, recipes.Prayer, { itemData: groupItemData }).total).toBe(290);
+});
+
 it("applies gear to eligible training methods and leaves Construction bone rewards at their base rate", function gearOptions() {
   const supplies = bankedSupplies(
     new Map([

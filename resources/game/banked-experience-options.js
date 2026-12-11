@@ -22,7 +22,7 @@ export const outfitPieces = [
   { name: "Boots", bonus: 2 },
 ];
 
-function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering }) {
+function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering, collectSlime }) {
   const [name, experience, inputs, output, level, modifier] = recipe;
   const type = modifier?.type;
   const robeConsumption = 1 - (zealotPieces * trainingGear.Prayer.saveChancePerPiece) / 100;
@@ -91,7 +91,7 @@ function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering })
     return [
       "Offer at the Ectofuntus",
       modifier.ectofuntusExperience / robeConsumption,
-      [...inputs, [4286, 1]],
+      collectSlime ? inputs : [...inputs, [4286, 1]],
       output,
       level,
       { ...modifier, preferred: true, estimated: zealotPieces > 0 },
@@ -99,7 +99,9 @@ function configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering })
   }
 
   if (["bury-bones", "bonemeal", "gilded-altar"].includes(type)) {
-    return [name, experience / robeConsumption, inputs, output, level, { ...modifier, estimated: zealotPieces > 0 }];
+    const materials = type === "bonemeal" && collectSlime ? inputs.filter(([itemId]) => itemId !== 4286) : inputs;
+
+    return [name, experience / robeConsumption, materials, output, level, { ...modifier, estimated: zealotPieces > 0 }];
   }
 
   return recipe;
@@ -155,18 +157,20 @@ export function applyTrainingOptions(catalogue, options) {
 export function configureSkillRecipes(
   skill,
   recipes,
-  { altar = "gilded", gear = [], outfits = {}, demonicOffering = false },
+  { altar = "gilded", gear = [], outfits = {}, demonicOffering = false, collectSlime = false },
 ) {
   const pieces = outfits[skill];
 
   if (skill === "Prayer") {
     const zealotPieces = pieces?.length ?? 0;
 
-    if (altar === "gilded" && !zealotPieces && !demonicOffering) {
+    if (altar === "gilded" && !zealotPieces && !demonicOffering && !collectSlime) {
       return recipes;
     }
 
-    return recipes.map((recipe) => configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering }));
+    return recipes.map((recipe) =>
+      configurePrayerRecipe(recipe, { altar, zealotPieces, demonicOffering, collectSlime }),
+    );
   }
 
   let bonus = gear.includes(skill) ? 25 : 0;

@@ -74,9 +74,13 @@
       </div>
     </div>
 
-    <p v-if="!row.excluded && (row.locked || row.usedElsewhere || shortfalls.length)" class="banked-training-shortfall">
+    <p
+      v-if="!row.excluded && (row.locked || row.usedElsewhere || row.ownershipLimited || shortfalls.length)"
+      class="banked-training-shortfall"
+    >
       <span v-if="row.locked">Requires {{ row.method.lock[0] || skill }} level {{ row.method.lock[1] }}</span>
       <span v-else-if="row.usedElsewhere">Used by other methods in this plan</span>
+      <span v-else-if="row.ownershipLimited">Remaining untradeable supplies are held by different players</span>
       <span v-else>
         {{ format.format(shortfalls[0].missing) }} × {{ itemName(shortfalls[0].itemId) }} missing
         <template v-if="shortfalls.length > 1">, plus {{ shortfalls.length - 1 }} more</template>
@@ -95,8 +99,8 @@
               }}</a></strong
             >
             <span :class="{ 'banked-ingredient-missing': ingredient.missing }">
-              {{ format.format(ingredient.required - ingredient.missing) }} /
-              {{ format.format(ingredient.required) }} available for this method
+              {{ format.format(ingredient.required - ingredient.missing) }} / {{ format.format(ingredient.required) }}
+              {{ row.ownershipLimited ? "across the group" : "available for this method" }}
             </span>
           </div>
           <p v-if="ingredient.usedElsewhere">

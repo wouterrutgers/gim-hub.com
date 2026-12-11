@@ -125,14 +125,15 @@
   );
 
   const memberSkills = useMemberSkills(() => member.value);
-  const supplies = computed(() =>
-    bankedSupplies(
-      groupStore.items,
-      member.value,
-      catalogue.value?.aliases,
-      member.value ? undefined : gameDataStore.gameData.items,
-    ),
+  const personalSupplies = computed(() => bankedSupplies(groupStore.items, member.value, catalogue.value?.aliases));
+  const groupCandidates = computed(() =>
+    memberNames.value.toSorted().map((name) => ({
+      name,
+      experience: groupStore.memberStates.get(name)?.skills,
+      supplies: bankedSupplies(groupStore.items, name, catalogue.value?.aliases, gameDataStore.gameData.items),
+    })),
   );
+
   function skillLevels(experienceBySkill) {
     return Object.fromEntries(
       Object.entries(experienceBySkill ?? {}).map(([skill, experience]) => [
@@ -155,6 +156,31 @@
     });
   }
 
+  function projectMembers(skill) {
+    const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
+    return groupCandidates.value.map(({ name, experience, supplies }) => {
+      const currentXp = experience?.[skill];
+      if (currentXp === undefined) {
+        return { name };
+      }
+
+      const options = memberTrainingOptions(skill, groupStore.items, name, trainingOptions.value);
+      const methods = configureSkillRecipes(skill, catalogue.value.recipes[skill], options);
+      const levels = respectLevels.value ? skillLevels(experience) : undefined;
+      const estimate = estimateSkill(skill, methods, levels, 0, supplies);
+      const projectedXp = Math.min(200_000_000, Math.floor(currentXp + estimate.total));
+      return {
+        ...estimate,
+        name,
+        supplies,
+        currentXp,
+        projectedXp,
+        currentLevel: decomposeExperience(currentXp)[levelKey],
+        projectedLevel: decomposeExperience(projectedXp)[levelKey],
+      };
+    });
+  }
+
   const estimates = computed(function calculateEstimates() {
     if (!groupStore.loaded || !gameDataStore.gameData.items || !trainingCatalogue.value) {
       return [];
@@ -163,13 +189,23 @@
     const levels = respectLevels.value && memberSkills.value ? skillLevels(memberSkills.value) : undefined;
 
     return Object.entries(trainingCatalogue.value).map(function estimateSelectedSupplies([skill, methods]) {
+      if (!member.value) {
+        const projections = projectMembers(skill);
+        const best = projections.reduce(
+          (winner, row) => (row.total !== undefined && (!winner || row.total > winner.total) ? row : winner),
+          undefined,
+        );
+        return { skill, total: 0, rows: [], ...best, recipient: best?.name, projections };
+      }
+
       const currentExperience = memberSkills.value?.[skill];
       const current = currentExperience === undefined ? undefined : decomposeExperience(currentExperience);
-      const estimate = estimateSkill(skill, methods, levels, boost.value, supplies.value);
+      const estimate = estimateSkill(skill, methods, levels, boost.value, personalSupplies.value);
 
       return {
         skill,
         ...estimate,
+        supplies: personalSupplies.value,
         level: current?.levelReal,
         projected: current && decomposeExperience(currentExperience + estimate.total).levelReal,
         nextLevel: current && current.levelReal < 99 ? current.xpMilestoneOfNext - currentExperience : undefined,
@@ -177,43 +213,7 @@
     });
   });
   const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
-  const memberProjections = computed(function projectGroupSupplies() {
-    if (member.value || !selectedSkill.value) {
-      return [];
-    }
-
-    const { skill } = selectedSkill.value;
-    const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
-
-    return memberNames.value.map(function projectMember(name) {
-      const experienceBySkill = groupStore.memberStates.get(name)?.skills;
-      const currentXp = experienceBySkill?.[skill];
-
-      if (currentXp === undefined) {
-        return { name };
-      }
-
-      const options = memberTrainingOptions(skill, groupStore.items, name, trainingOptions.value);
-      const methods = configureSkillRecipes(skill, catalogue.value.recipes[skill], options);
-      const levels = respectLevels.value ? skillLevels(experienceBySkill) : undefined;
-      const availableSupplies = bankedSupplies(
-        groupStore.items,
-        name,
-        catalogue.value.aliases,
-        gameDataStore.gameData.items,
-      );
-      const { total } = estimateSkill(skill, methods, levels, 0, availableSupplies);
-      const projectedXp = Math.min(200_000_000, Math.floor(currentXp + total));
-
-      return {
-        name,
-        currentXp,
-        currentLevel: decomposeExperience(currentXp)[levelKey],
-        projectedXp,
-        projectedLevel: decomposeExperience(projectedXp)[levelKey],
-      };
-    });
-  });
+  const memberProjections = computed(() => selectedSkill.value?.projections ?? []);
   const hasExcludedMaterials = computed(() => Boolean(excluded.value[selectedSkill.value?.skill]?.size));
   const hasIncludedMaterials = computed(() => selectedSkill.value?.rows.some(({ excluded }) => !excluded));
   const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
@@ -288,6 +288,10 @@
 
     choices.get(skill).set(itemId, methodIndex);
     const updatedRow = selectedSkill.value.rows.find((row) => row.itemId === itemId);
+    if (!updatedRow) {
+      announceTrainingTotal();
+      return;
+    }
     announceTrainingTotal(
       `${updatedRow.method.name} gives ${experienceFormat.format(Math.floor(updatedRow.experience))} XP. `,
     );
@@ -471,7 +475,10 @@
                   <strong>{{ experienceFormat.format(Math.floor(selectedSkill.total)) }}</strong> <span>banked XP</span>
                 </p>
                 <p v-if="!member" class="banked-experience-caption">
-                  Assumes the required skill levels. Only tradeable supplies can be shared between players.
+                  <template v-if="selectedSkill.recipient"
+                    >Best banked XP for one player: {{ selectedSkill.recipient }}.</template
+                  >
+                  <template v-else>No eligible player with synced levels for this estimate.</template>
                 </p>
                 <p v-else-if="selectedSkill.level === undefined" class="banked-experience-caption">
                   Waiting for this player's skill levels.
@@ -526,6 +533,9 @@
                     <th scope="row">{{ row.name }}</th>
                     <td v-if="row.currentXp === undefined">Waiting for skill data</td>
                     <td v-else>
+                      <strong class="banked-member-gain"
+                        >+{{ experienceFormat.format(Math.floor(row.total)) }} banked XP</strong
+                      >
                       <template v-if="row.projectedLevel > row.currentLevel">
                         {{ row.currentLevel }} →
                         <strong class="banked-projected-level">
@@ -607,7 +617,10 @@
                   Requires 84 Magic, a soul rune and a wrath rune per cast.
                 </p>
               </div>
-              <div v-if="activeGear" class="banked-training-gear">
+              <div
+                v-if="activeGear && (member || (!activeGear.outfit && selectedSkill.skill !== 'Smithing'))"
+                class="banked-training-gear"
+              >
                 <label class="banked-training-checkbox">
                   <input
                     type="checkbox"
@@ -622,7 +635,7 @@
                     aria-describedby="banked-training-gear-help"
                     @change="changeGear"
                   />
-                  {{ activeGear.label }}<template v-if="activeGear.outfit && !member"> for group estimate</template>
+                  {{ activeGear.label }}
                 </label>
                 <button
                   v-if="activeGear.outfit && customOutfit"
@@ -634,9 +647,7 @@
                 </button>
                 <p id="banked-training-gear-help" class="banked-experience-caption">
                   <template v-if="activeGear.outfit && !customOutfit">
-                    <template v-if="!member && !activeOutfit.length">No pieces confirmed for every member.</template>
-                    <template v-else-if="!member">Using pieces detected for every member.</template>
-                    <template v-else-if="!activeOutfit.length">No pieces detected for {{ member }}.</template>
+                    <template v-if="!activeOutfit.length">No pieces detected for {{ member }}.</template>
                     <template v-else>Using pieces detected for {{ member }}.</template>
                   </template>
                   {{ activeGear.help }}
@@ -726,7 +737,7 @@
                   v-for="row in selectedSkill.rows"
                   :key="selectedSkill.skill + ':' + row.itemId + ':' + (row.followUp ? row.method.index : 'primary')"
                   :row="row"
-                  :supplies="supplies"
+                  :supplies="selectedSkill.supplies"
                   :skill="selectedSkill.skill"
                   :item-name="itemName"
                   :stored-item-name="storedItemName"

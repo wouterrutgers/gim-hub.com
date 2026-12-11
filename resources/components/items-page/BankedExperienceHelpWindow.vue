@@ -33,8 +33,9 @@
         </li>
       </ol>
       <p class="banked-help-note">
-        Each skill is estimated separately, so supplies can appear in several plans. The group total assumes the
-        required levels. Member projections use outfit pieces found in each player’s synced storage or equipment. With
+        Each skill is estimated separately, so supplies can appear in several plans. The group total and materials show
+        the player who can gain the most XP in that skill. Ties use player name order. Member projections use outfit
+        pieces found in each player’s synced storage or equipment. With
         <strong>Respect level requirements</strong> enabled, only methods unlocked at the player’s starting levels
         count. All estimates assume access to quests, locations, and tools.
       </p>

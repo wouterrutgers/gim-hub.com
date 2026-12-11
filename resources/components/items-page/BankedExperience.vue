@@ -199,7 +199,7 @@
           undefined,
         );
 
-        return { skill, total: 0, rows: [], ...best, recipient: best?.name, projections };
+        return { skill, total: 0, rows: [], ...best, projections };
       }
 
       const currentExperience = memberSkills.value?.[skill];
@@ -218,6 +218,13 @@
   });
   const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
   const memberProjections = computed(() => selectedSkill.value?.projections ?? []);
+  const syncedProjections = computed(() => memberProjections.value.filter((row) => row.total !== undefined));
+  const topProjections = computed(() =>
+    syncedProjections.value.filter((row) => Math.floor(row.total) === Math.floor(selectedSkill.value.total)),
+  );
+  const equalGains = computed(
+    () => syncedProjections.value.length > 0 && topProjections.value.length === syncedProjections.value.length,
+  );
   const hasExcludedMaterials = computed(() => Boolean(excluded.value[selectedSkill.value?.skill]?.size));
   const hasIncludedMaterials = computed(() => selectedSkill.value?.rows.some(({ excluded }) => !excluded));
   const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
@@ -482,9 +489,14 @@
                   <strong>{{ experienceFormat.format(Math.floor(selectedSkill.total)) }}</strong> <span>banked XP</span>
                 </p>
                 <p v-if="!member" class="banked-experience-caption">
-                  <template v-if="selectedSkill.recipient"
-                    >Best banked XP for one player: {{ selectedSkill.recipient }}.</template
-                  >
+                  <template v-if="equalGains && topProjections.length > 1">
+                    Each
+                    {{ syncedProjections.length === memberProjections.length ? "member" : "member with synced levels" }}
+                    can gain this much XP.
+                  </template>
+                  <template v-else-if="topProjections.length">
+                    Highest banked XP for {{ topProjections.map((row) => row.name).join(", ") }}.
+                  </template>
                   <template v-else>No eligible player with synced levels for this estimate.</template>
                 </p>
                 <p v-else-if="selectedSkill.level === undefined" class="banked-experience-caption">
@@ -529,20 +541,23 @@
                 </label>
               </header>
               <table class="banked-projections" aria-labelledby="banked-projections-heading">
-                <thead class="banked-visually-hidden">
+                <thead>
                   <tr>
                     <th scope="col">Member</th>
-                    <th scope="col">Current and projected level and XP</th>
+                    <th v-if="!equalGains && syncedProjections.length" scope="col">Banked XP</th>
+                    <th scope="col">Level projection</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="row in memberProjections" :key="row.name">
                     <th scope="row">{{ row.name }}</th>
-                    <td v-if="row.currentXp === undefined">Waiting for skill data</td>
-                    <td v-else>
-                      <strong class="banked-member-gain"
-                        >+{{ experienceFormat.format(Math.floor(row.total)) }} banked XP</strong
-                      >
+                    <td v-if="row.currentXp === undefined" :colspan="!equalGains && syncedProjections.length ? 2 : 1">
+                      Waiting for skill data
+                    </td>
+                    <td v-if="row.currentXp !== undefined && !equalGains" class="banked-member-gain">
+                      +{{ experienceFormat.format(Math.floor(row.total)) }}
+                    </td>
+                    <td v-if="row.currentXp !== undefined">
                       <template v-if="row.projectedLevel > row.currentLevel">
                         {{ row.currentLevel }} →
                         <strong class="banked-projected-level">

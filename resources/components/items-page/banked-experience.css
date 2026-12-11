@@ -274,7 +274,16 @@
   overflow-wrap: anywhere;
 }
 
+.banked-projections thead th {
+  border-block-end: 1px solid var(--light-border);
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: normal;
+}
+
+.banked-projections th:not(:first-child),
 .banked-projections td {
+  padding-inline: 6px 0;
   text-align: end;
 }
 

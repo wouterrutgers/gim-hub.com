@@ -58,7 +58,9 @@ it.each([
     expect(container.querySelector(".banked-supply-select select").selectedOptions[0].textContent).toBe(
       "All group supplies",
     );
-    expect(container.querySelector(".banked-training-score-text").textContent).toContain(recipient);
+    expect(container.querySelector(".banked-training-score-text").textContent).toContain(
+      aliceXp === 20000 ? "Each member" : recipient,
+    );
     const [bones, shards] = container.querySelectorAll(".banked-training-row");
     expect(bones.textContent).toContain("8 banked");
 

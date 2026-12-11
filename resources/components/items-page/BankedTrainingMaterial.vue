@@ -29,7 +29,7 @@
       <label v-if="!row.followUp" class="banked-training-include">
         <input
           type="checkbox"
-          :aria-label="`Include ${materialName}`"
+          :aria-label="`Include methods for ${materialName}`"
           :checked="!row.excluded"
           @change="$emit('toggle-excluded', row.itemId)"
         />

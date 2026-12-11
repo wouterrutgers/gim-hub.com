@@ -229,9 +229,12 @@ it("pools potion doses from inventory and potion storage without counting vials 
     aliases,
   );
 
-  const result = calculateSkillExperience(supplies, recipes.Herblore);
+  const result = calculateSkillExperience(supplies, recipes.Herblore, { excluded: new Set([3022]) });
 
-  expect(result.rows.find(({ method }) => method.name === "Stamina potion").ready).toBe(7);
+  expect(result.rows.find(({ method }) => method.name === "Stamina potion")).toMatchObject({
+    ready: 7,
+    materials: [{ missing: 0 }, { itemId: 3022, required: 10, missing: 3 }],
+  });
   expect(result.total).toBe(178.5);
 });
 

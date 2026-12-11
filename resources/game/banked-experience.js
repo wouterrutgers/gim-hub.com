@@ -402,7 +402,10 @@ export function calculateSkillExperience(
     for (const [position, method] of applied.entries()) {
       const primaryPerBatch = method.costs[0][1];
       const remainingPrimary = position === 0 ? (stock.get(itemId) ?? 0) : 0;
-      const targetBatches = Math.max(1, method.batches + Math.floor(remainingPrimary / primaryPerBatch + roundingTolerance));
+      const targetBatches = Math.max(
+        1,
+        method.batches + Math.floor(remainingPrimary / primaryPerBatch + roundingTolerance),
+      );
       const rowExperience = earnedExperience(method);
       experience += rowExperience;
       rows.push({
@@ -442,7 +445,10 @@ function describeMaterials(method, targetBatches, { supplies, stock, produced, p
     );
     const availableUnits = remainingUnits + usedUnits;
     const required = Math.ceil(requiredUnits / ingredientUnitsPerItem - roundingTolerance);
-    const missing = Math.max(0, Math.ceil((requiredUnits - availableUnits) / ingredientUnitsPerItem - roundingTolerance));
+    const missing = Math.max(
+      0,
+      Math.ceil((requiredUnits - availableUnits) / ingredientUnitsPerItem - roundingTolerance),
+    );
 
     return { itemId, required, missing, usedElsewhere };
   }

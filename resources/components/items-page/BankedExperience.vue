@@ -158,8 +158,10 @@
 
   function projectMembers(skill) {
     const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
+
     return groupCandidates.value.map(({ name, experience, supplies }) => {
       const currentXp = experience?.[skill];
+
       if (currentXp === undefined) {
         return { name };
       }
@@ -169,6 +171,7 @@
       const levels = respectLevels.value ? skillLevels(experience) : undefined;
       const estimate = estimateSkill(skill, methods, levels, 0, supplies);
       const projectedXp = Math.min(200_000_000, Math.floor(currentXp + estimate.total));
+
       return {
         ...estimate,
         name,
@@ -195,6 +198,7 @@
           (winner, row) => (row.total !== undefined && (!winner || row.total > winner.total) ? row : winner),
           undefined,
         );
+
         return { skill, total: 0, rows: [], ...best, recipient: best?.name, projections };
       }
 
@@ -288,10 +292,13 @@
 
     choices.get(skill).set(itemId, methodIndex);
     const updatedRow = selectedSkill.value.rows.find((row) => row.itemId === itemId);
+
     if (!updatedRow) {
       announceTrainingTotal();
+
       return;
     }
+
     announceTrainingTotal(
       `${updatedRow.method.name} gives ${experienceFormat.format(Math.floor(updatedRow.experience))} XP. `,
     );

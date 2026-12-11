@@ -61,11 +61,13 @@ it.each([
     expect(container.querySelector(".banked-training-score-text").textContent).toContain(recipient);
     const [bones, shards] = container.querySelectorAll(".banked-training-row");
     expect(bones.textContent).toContain("8 banked");
+
     for (const row of [bones, shards]) {
       const details = row.querySelector("details");
       details.open = true;
       details.dispatchEvent(new Event("toggle"));
     }
+
     await nextTick();
     expect(bones.querySelector(".banked-training-locations").textContent).toContain("Shared storage");
     expect(bones.querySelector(".banked-training-locations").textContent).toContain("Bob");

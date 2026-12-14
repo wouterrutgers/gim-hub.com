@@ -73841,6 +73841,16 @@
       "quantity": 1,
       "ingredients": [
         {
+          "itemId": 30085,
+          "quantity": 2
+        }
+      ],
+      "label": "Costume needle, Crafting 76"
+    },
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
           "itemId": 1734,
           "quantity": 1
         },
@@ -73853,6 +73863,16 @@
     }
   ],
   "30076": [
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
+          "itemId": 30085,
+          "quantity": 3
+        }
+      ],
+      "label": "Costume needle, Crafting 78"
+    },
     {
       "quantity": 1,
       "ingredients": [
@@ -73873,6 +73893,16 @@
       "quantity": 1,
       "ingredients": [
         {
+          "itemId": 30085,
+          "quantity": 2
+        }
+      ],
+      "label": "Costume needle, Crafting 77"
+    },
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
           "itemId": 1734,
           "quantity": 1
         },
@@ -73885,6 +73915,16 @@
     }
   ],
   "30082": [
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
+          "itemId": 30085,
+          "quantity": 1
+        }
+      ],
+      "label": "Costume needle, Crafting 76"
+    },
     {
       "quantity": 1,
       "ingredients": [

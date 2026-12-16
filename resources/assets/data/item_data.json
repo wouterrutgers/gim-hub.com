@@ -120943,14 +120943,14 @@
   },
   "35092": {
     "name": "Pyjama top",
-    "highalch": 18,
-    "alchable": true,
+    "highalch": 0,
+    "alchable": false,
     "mapping": null
   },
   "35094": {
     "name": "Pyjama bottoms",
-    "highalch": 18,
-    "alchable": true,
+    "highalch": 0,
+    "alchable": false,
     "mapping": null
   }
 }

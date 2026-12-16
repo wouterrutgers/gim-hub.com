@@ -120600,14 +120600,14 @@
   },
   "35027": {
     "name": "Fremennik graceful ornament kit",
-    "highalch": 0,
-    "alchable": false,
+    "highalch": 30000,
+    "alchable": true,
     "mapping": null
   },
   "35029": {
     "name": "Fremennik sail fabric",
-    "highalch": 0,
-    "alchable": false,
+    "highalch": 102000,
+    "alchable": true,
     "mapping": null
   },
   "35031": {
@@ -120879,6 +120879,78 @@
     "name": "Scratched note",
     "highalch": 0,
     "alchable": false,
+    "mapping": null
+  },
+  "35077": {
+    "name": "Red christmas present",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35078": {
+    "name": "Yellow christmas present",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35079": {
+    "name": "Blue christmas present",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35080": {
+    "name": "Letter from santa",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35081": {
+    "name": "Magic dust",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35082": {
+    "name": "Festive chocchip crunchies",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35084": {
+    "name": "Wrapping paper",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35086": {
+    "name": "Wrapping paper",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35088": {
+    "name": "Wrapping paper",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35090": {
+    "name": "Wrapping paper",
+    "highalch": 0,
+    "alchable": false,
+    "mapping": null
+  },
+  "35092": {
+    "name": "Pyjama top",
+    "highalch": 18,
+    "alchable": true,
+    "mapping": null
+  },
+  "35094": {
+    "name": "Pyjama bottoms",
+    "highalch": 18,
+    "alchable": true,
     "mapping": null
   }
 }

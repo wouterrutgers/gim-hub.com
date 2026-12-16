@@ -1,5 +1,5 @@
 <script setup>
-  import { computed, nextTick, onMounted, ref, watch } from "vue";
+  import { computed, nextTick, ref, watch } from "vue";
   import { useRoute } from "vue-router";
   import { useApiStore } from "../../stores/api";
   import { usePlayerPreferencesStore } from "../../stores/player-preferences";
@@ -53,7 +53,6 @@
     }
   }
 
-  onMounted(focusMainContent);
   watch(() => route.path, focusMainContent, { flush: "post" });
 
   async function openActivitySidebar() {

@@ -25,17 +25,30 @@
 </script>
 
 <template>
-  <div id="group-settings-remove-confirmation" class="rsbackground rsborder">
-    <h1>Delete <PlayerIcon :name="props.member" /> {{ props.member }}?</h1>
-    <p>All player data will be lost and cannot be recovered.</p>
-    <label for="group-settings-remove-confirmation-input">
-      Please type "{{ props.member }}" below to proceed with deletion.
+  <div
+    id="group-settings-remove-confirmation"
+    class="rsbackground rsborder"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="remove-player-title"
+    aria-describedby="remove-player-warning"
+  >
+    <h2 id="remove-player-title"><PlayerIcon :name="props.member" aria-hidden="true" /> Delete {{ props.member }}?</h2>
+    <p id="remove-player-warning">This permanently deletes all data for this player. You can’t undo this.</p>
+    <label>
+      <span>Type <strong>{{ props.member }}</strong> to confirm.</span>
+      <input v-model="input" autocomplete="off" autocapitalize="off" spellcheck="false" />
     </label>
-    <br />
-    <input id="group-settings-remove-confirmation-input" v-model="input" />
-    <button :disabled="!inputMatchesMember" class="group-settings-member-remove men-button small" @click="confirm">
-      Yes, delete {{ props.member }} from the group.
-    </button>
-    <button class="men-button small" @click="emit('close')">No, do not delete {{ props.member }}.</button>
+    <footer>
+      <button type="button" class="men-button" @click="emit('close')">Cancel</button>
+      <button
+        type="button"
+        :disabled="!inputMatchesMember"
+        class="group-settings-member-remove men-button"
+        @click="confirm"
+      >
+        Delete player
+      </button>
+    </footer>
   </div>
 </template>

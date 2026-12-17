@@ -153,18 +153,33 @@
 }
 
 #group-settings-remove-confirmation {
+  display: grid;
+  box-sizing: border-box;
+  width: min(26rem, 100% - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  gap: 12px;
   padding: 16px;
+  overflow-wrap: anywhere;
 }
 
-#group-settings-remove-confirmation h1 img {
-  margin-inline: 4px;
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
+#group-settings-remove-confirmation h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-#group-settings-remove-confirmation button {
-  margin-block: 4px;
+#group-settings-remove-confirmation label {
+  display: grid;
+  gap: 6px;
+}
+
+#group-settings-remove-confirmation footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .settings-page-range-item {

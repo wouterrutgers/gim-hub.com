@@ -71082,15 +71082,15 @@
   ],
   "28991": [
     {
-      "quantity": 20,
+      "quantity": 10,
       "ingredients": [
         {
           "itemId": 30998,
-          "quantity": 20
+          "quantity": 10
         },
         {
           "itemId": 31010,
-          "quantity": 20
+          "quantity": 10
         }
       ],
       "label": "Fletching 74"

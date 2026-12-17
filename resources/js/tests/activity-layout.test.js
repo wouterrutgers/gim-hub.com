@@ -33,7 +33,6 @@ describe("persistent activity layout", function activityLayout() {
     ]);
     container.querySelector(".activity-toggle").click();
     await nextTick();
-    const fetch = vi.spyOn(useApiStore().client, "fetchPlayerActivity");
     const now = Date.now();
     const entry = {
       id: 1,
@@ -72,7 +71,13 @@ describe("persistent activity layout", function activityLayout() {
     filter.dispatchEvent(new Event("change"));
 
     expect(container.querySelector(".activity-period-filter")).toBeNull();
-    container.querySelector(".activity-dock .recap-timeline").click();
+    expect(container.querySelector(".activity-dock .activity-recap")).toBeNull();
+    await router.push("/group/activity");
+    await vi.waitFor(function recapIsReady() {
+      expect(container.querySelector("#activity-page .recap-timeline")).not.toBeNull();
+    });
+    const fetch = vi.spyOn(useApiStore().client, "fetchPlayerActivity");
+    container.querySelector("#activity-page .recap-timeline").click();
     await vi.waitFor(function timelineIsReady() {
       expect(container.querySelector("#activity-page .activity-card")?.textContent).toContain("125 XP");
     });

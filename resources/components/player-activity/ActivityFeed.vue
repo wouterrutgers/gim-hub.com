@@ -1,6 +1,5 @@
 <script setup>
   import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-  import { useRouter } from "vue-router";
   import { isRecentActivitySession } from "../../game/activity";
   import { useApiStore } from "../../stores/api";
   import { useActivityStore } from "../../stores/activity";
@@ -16,7 +15,6 @@
   import "./activity-feed.css";
 
   const props = defineProps({ collapsible: { type: Boolean, default: true } });
-  const router = useRouter();
   const apiStore = useApiStore();
   const activityStore = useActivityStore();
   const recapStore = useActivityRecapStore();
@@ -74,16 +72,13 @@
   );
 
   async function viewRecap() {
-    const fromSidebar = props.collapsible;
     showTimeline.value = true;
     sinceLastRead.value = true;
-    await router.push("/group/activity");
-    window.requestAnimationFrame(function focusTimelineAfterTeleport() {
+    await nextTick();
+    window.requestAnimationFrame(function focusTimeline() {
       if (!props.collapsible && scroller.value) {
         scroller.value.focus();
-        scroller.value.scrollTop = fromSidebar
-          ? 0
-          : (scroller.value.querySelector(".activity-recap")?.offsetHeight ?? 0);
+        scroller.value.scrollTop = scroller.value.querySelector(".activity-recap")?.offsetHeight ?? 0;
       }
     });
   }
@@ -415,7 +410,7 @@
       :tabindex="props.collapsible ? -1 : 0"
     >
       <ActivityRecap
-        :sidebar="props.collapsible"
+        v-if="!props.collapsible"
         :in-timeline="Boolean(recap)"
         @view-timeline="viewRecap"
         @read="focusFeed"

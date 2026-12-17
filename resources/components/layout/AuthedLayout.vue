@@ -1,7 +1,6 @@
 <script setup>
   import { computed, nextTick, ref, watch } from "vue";
   import { useRoute } from "vue-router";
-  import { useActivityRecapStore } from "../../stores/activity-recap";
   import { useApiStore } from "../../stores/api";
   import { usePlayerPreferencesStore } from "../../stores/player-preferences";
   import { useSettingsStore } from "../../stores/settings";
@@ -19,7 +18,6 @@
   });
 
   const apiStore = useApiStore();
-  const activityRecapStore = useActivityRecapStore();
   const route = useRoute();
   const settingsStore = useSettingsStore();
   usePlayerPreferencesStore().start();
@@ -118,14 +116,12 @@
         class="activity-toggle"
         type="button"
         aria-label="Open activity sidebar"
-        :aria-description="activityRecapStore.unread ? 'Unread activity' : undefined"
         aria-controls="group-activity-sidebar"
         :aria-expanded="settingsStore.showActivitySidebar"
         @click="openActivitySidebar"
       >
         <span class="chevron chevron-left" aria-hidden="true" />
         <span class="activity-toggle-label" aria-hidden="true">Activity</span>
-        <span v-if="activityRecapStore.unread" class="activity-unread" aria-hidden="true" />
       </button>
     </div>
     <Teleport :to="activityPageTarget" :disabled="!activityPageTarget">

@@ -8,7 +8,7 @@
   import PlayerIcon from "../player-icon/PlayerIcon.vue";
   import "./activity-recap.css";
 
-  const props = defineProps({ inTimeline: Boolean, sidebar: Boolean });
+  const props = defineProps({ inTimeline: Boolean });
   const emit = defineEmits(["read", "view-timeline"]);
   const store = useActivityRecapStore();
   const gameData = useGameDataStore();
@@ -64,9 +64,9 @@
   }
 
   watch(
-    [() => store.unread, desktop, () => props.sidebar],
+    [() => store.unread, desktop],
     function resetDisclosure() {
-      expanded.value = !props.sidebar && desktop.value;
+      expanded.value = desktop.value;
     },
     { immediate: true },
   );
@@ -83,7 +83,7 @@
 <template>
   <section v-if="recap" class="activity-recap" aria-labelledby="recap-title">
     <header>
-      <component :is="props.sidebar ? 'h3' : 'h2'" id="recap-title">Teammate progress</component>
+      <h2 id="recap-title">Teammate progress</h2>
       <span>{{ recapRange(recap) }}</span>
       <button type="button" class="recap-read" :disabled="store.markingRead" @click="markRead">
         {{ store.markingRead ? "Saving…" : "Mark as read" }}
@@ -111,7 +111,7 @@
       >
       <span v-if="recap.partial && (expanded || !multiple)">Some skill gains are unavailable.</span>
       <button
-        v-if="multiple && !props.sidebar"
+        v-if="multiple"
         type="button"
         class="men-button small"
         :aria-expanded="expanded"
@@ -121,7 +121,7 @@
         {{ expanded ? "Show less" : "Show recap" }}
       </button>
       <button v-if="!props.inTimeline" type="button" class="recap-timeline" @click="emit('view-timeline')">
-        {{ props.sidebar ? "View recap" : "View timeline" }}
+        View timeline
       </button>
     </footer>
     <p v-if="store.error" role="alert">{{ store.error }}</p>

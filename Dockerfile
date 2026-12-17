@@ -4,6 +4,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends supervisor \
     && rm -rf /var/lib/apt/lists/*
 
+RUN curl -fsSL https://raw.githubusercontent.com/pear/pearweb_phars/72aa5f771f56aaf826641b21159453f993e44450/install-pear-nozlib.phar -o /tmp/install-pear.phar \
+    && echo "a71349da29f1a6e3f0792695b167e582375a93c70c0e9d35e7c4675697c5f039  /tmp/install-pear.phar" | sha256sum -c - \
+    && php -n /tmp/install-pear.phar -d /usr/local/lib/php -b /usr/local/bin \
+    && rm /tmp/install-pear.phar
+
 RUN install-php-extensions \
     mbstring \
     pcntl \

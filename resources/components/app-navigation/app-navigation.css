@@ -75,6 +75,10 @@
   color: var(--text);
 }
 
+.nav-main-links .app-link {
+  position: relative;
+}
+
 #app-navigation-nav .app-link,
 .nav-mobile-more-toggle {
   justify-content: flex-start;
@@ -195,6 +199,11 @@
 }
 
 @media (width >= 768px) and (height > 500px) {
+  #app-navigation:not(.navigation-collapsed) .activity-unread {
+    top: calc(50% - 4px);
+    right: 12px;
+  }
+
   #app-navigation.navigation-collapsed {
     flex-basis: 72px;
     padding-inline: 10px;

@@ -5,7 +5,7 @@ import { fetchGameData } from "./game-data";
 import { EXPERIENCE_99, createInitialState } from "./demo/fixtures";
 import { mockGroupDataResponse } from "./demo/group-simulation";
 import { getDemoSkillHistory, populateSkillDataFromRoster } from "./demo/skill-history";
-import { populateActivity, advanceActivity } from "./demo/activity";
+import { populateActivity, advanceActivity, demoActivityRecap } from "./demo/activity";
 
 export default class DemoClient {
   baseURL = __API_URL__;
@@ -477,6 +477,10 @@ export default class DemoClient {
     await this.fetchGameData();
 
     return structuredClone(this.state.collections);
+  }
+
+  activityRecap(memberStates) {
+    return demoActivityRecap(this.state, memberStates);
   }
 
   async fetchActivity({ fromTime, cursor } = {}) {

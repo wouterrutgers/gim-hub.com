@@ -1,6 +1,7 @@
 <script setup>
   import { computed, nextTick, ref, watch } from "vue";
   import { useRoute } from "vue-router";
+  import { useActivityRecapStore } from "../../stores/activity-recap";
   import { useApiStore } from "../../stores/api";
   import { usePlayerPreferencesStore } from "../../stores/player-preferences";
   import { useSettingsStore } from "../../stores/settings";
@@ -18,6 +19,7 @@
   });
 
   const apiStore = useApiStore();
+  const activityRecapStore = useActivityRecapStore();
   const route = useRoute();
   const settingsStore = useSettingsStore();
   usePlayerPreferencesStore().start();
@@ -46,6 +48,30 @@
   const activityFeed = ref();
   const activityToggle = ref();
   const mainContent = ref();
+
+  watch(
+    [activityFeed, () => activityRecapStore.unread, isActivityPage, () => settingsStore.showActivitySidebar],
+    function trackVisibleRecap([feed, unread, onPage, sidebarOpen], _previous, onCleanup) {
+      if (!feed || !unread || (!onPage && !sidebarOpen)) {
+        return;
+      }
+
+      function markVisibleRecapSeen() {
+        if (onPage || feed.$el.getClientRects().length) {
+          void activityRecapStore.markSeen();
+        }
+      }
+
+      void nextTick(markVisibleRecapSeen);
+      document.addEventListener("visibilitychange", markVisibleRecapSeen);
+      window.addEventListener("resize", markVisibleRecapSeen);
+      onCleanup(function stopTracking() {
+        document.removeEventListener("visibilitychange", markVisibleRecapSeen);
+        window.removeEventListener("resize", markVisibleRecapSeen);
+      });
+    },
+    { flush: "post" },
+  );
 
   function focusMainContent() {
     if (!openModalCount.value) {
@@ -98,8 +124,9 @@
     </aside>
     <main id="main-content" ref="mainContent" class="pointer-passthrough" :aria-label="pageName" tabindex="-1">
       <PlayerPreferences />
-      <PluginWarnings />
-      <WrappedInvitation @dismiss="focusMainContent" />
+      <PluginWarnings>
+        <WrappedInvitation @dismiss="focusMainContent" />
+      </PluginWarnings>
       <div class="workspace-page pointer-passthrough">
         <slot />
       </div>
@@ -115,12 +142,14 @@
         class="activity-toggle"
         type="button"
         aria-label="Open activity sidebar"
+        :aria-description="activityRecapStore.unread ? 'Unread activity' : undefined"
         aria-controls="group-activity-sidebar"
         :aria-expanded="settingsStore.showActivitySidebar"
         @click="openActivitySidebar"
       >
         <span class="chevron chevron-left" aria-hidden="true" />
         <span class="activity-toggle-label" aria-hidden="true">Activity</span>
+        <span v-if="activityRecapStore.unread" class="activity-unread" aria-hidden="true" />
       </button>
     </div>
     <Teleport :to="activityPageTarget" :disabled="!activityPageTarget">

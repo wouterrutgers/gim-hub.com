@@ -6,7 +6,6 @@ use App\Models\ActivityEntry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Collection;
 
 class GroupActivityController extends Controller
 {
@@ -67,7 +66,7 @@ class GroupActivityController extends Controller
         })->orderByDesc('started_at')->orderByDesc('id')->get();
         $byPeriod = $entries->groupBy(fn (ActivityEntry $entry): string => $this->period($entry, $validated['timezone'])['key']);
         $response = [
-            'periods' => $periods->map(fn (array $period): array => [...$period, 'entries' => $this->entries($byPeriod->get($period['key'], collect()))])->all(),
+            'periods' => $periods->map(fn (array $period): array => [...$period, 'entries' => $byPeriod->get($period['key'], collect())->map->toFeedEntry()])->all(),
             'from_time' => $watermark->toISOString(),
         ];
 
@@ -110,30 +109,16 @@ class GroupActivityController extends Controller
                 ->orderByDesc('updated_at')->orderByDesc('id')->get();
 
             return response()->json([
-                'entries' => $this->entries($entries), 'from_time' => $watermark->toISOString(),
+                'entries' => $entries->map->toFeedEntry(), 'from_time' => $watermark->toISOString(),
             ]);
         }
 
         $page = $query->orderByDesc('started_at')->orderByDesc('id')->cursorPaginate(50);
 
         return response()->json([
-            'entries' => $this->entries($page->getCollection()),
+            'entries' => $page->getCollection()->map->toFeedEntry(),
             'older_cursor' => $page->nextCursor()?->encode(),
             'from_time' => $watermark->toISOString(),
         ]);
-    }
-
-    protected function entries(Collection $entries): array
-    {
-        return $entries->map(fn (ActivityEntry $entry): array => [
-            'id' => $entry->id,
-            'member_id' => $entry->member_id,
-            'revision' => $entry->revision,
-            'type' => $entry->type,
-            'started_at' => $entry->started_at,
-            'occurred_at' => $entry->occurred_at,
-            'is_weekly' => $entry->is_weekly,
-            'data' => $entry->data,
-        ])->all();
     }
 }

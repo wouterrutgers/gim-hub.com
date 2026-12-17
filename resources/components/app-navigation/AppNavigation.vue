@@ -1,6 +1,7 @@
 <script setup>
   import { computed, onBeforeUnmount, onMounted, ref } from "vue";
   import { useRoute } from "vue-router";
+  import { useActivityRecapStore } from "../../stores/activity-recap";
   import { useSettingsStore } from "../../stores/settings";
   import AppLink from "../app-link/AppLink.vue";
   import CachedImage from "../cached-image/CachedImage.vue";
@@ -16,6 +17,7 @@
   });
 
   const route = useRoute();
+  const activityRecapStore = useActivityRecapStore();
   const settingsStore = useSettingsStore();
   const windowWidth = ref(window.innerWidth);
   const windowHeight = ref(window.innerHeight);
@@ -32,7 +34,15 @@
     { label: "Group items", shortLabel: "Items", href: "/group/items", icon: "/ui/777-0.png" },
     { label: "World map", shortLabel: "Map", href: "/group/map", icon: "/ui/world-map.png" },
     { label: "Skill history", shortLabel: "History", href: "/group/history", icon: "/ui/3579-0.png" },
-    { label: "Activity", shortLabel: "Activity", href: "/group/activity", icon: "/ui/776-0.png" },
+    {
+      label: "Activity",
+      shortLabel: "Activity",
+      href: "/group/activity",
+      icon: "/ui/776-0.png",
+      get unread() {
+        return activityRecapStore.unread;
+      },
+    },
     { label: "Members", shortLabel: "Members", href: "/group/panels", icon: "/ui/friends-list.png" },
   ];
 
@@ -125,11 +135,13 @@
           :href="link.href"
           :selected="route.path === link.href"
           :aria-label="link.label"
+          :aria-description="link.unread ? 'Unread activity' : undefined"
           :data-tooltip="navigationCollapsed ? link.label : undefined"
         >
           <CachedImage alt="" :src="link.icon" width="20" height="20" />
           <span class="nav-label-full">{{ link.label }}</span>
           <span class="nav-label-short">{{ link.shortLabel }}</span>
+          <span v-if="link.unread" class="activity-unread" aria-hidden="true" />
         </AppLink>
       </div>
       <div ref="moreMenu" class="nav-mobile-more" @focusout="closeMoreOnFocusOut" @keydown.esc="closeMoreOnEscape">

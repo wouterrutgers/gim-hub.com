@@ -20,6 +20,10 @@
   });
 
   function sectionLabel({ entry, recentSession }) {
+    if (entry.periodTotal) {
+      return "Period totals";
+    }
+
     if (recentSession) {
       return "Recent progress";
     }
@@ -104,7 +108,7 @@
                 >{{ lastActivityLabel(entry.occurred_at) }}</time
               >
               <time
-                v-else
+                v-else-if="!entry.periodTotal"
                 class="activity-time"
                 :datetime="new Date(entry.started_at).toISOString()"
                 :title="entry.is_weekly ? `${timeRange(entry)} (UTC)` : new Date(entry.started_at).toLocaleString()"
@@ -166,7 +170,9 @@
             />
           </component>
           <div v-if="presentation.details.length" class="activity-card-details">
-            <p class="activity-detail-range">{{ timeRange(entry) }}{{ entry.is_weekly ? " (UTC)" : "" }}</p>
+            <p v-if="!entry.periodTotal" class="activity-detail-range">
+              {{ timeRange(entry) }}{{ entry.is_weekly ? " (UTC)" : "" }}
+            </p>
             <ul role="list">
               <li v-for="detail in presentation.details" :key="detail.text">
                 <CachedImage

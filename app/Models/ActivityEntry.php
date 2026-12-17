@@ -25,4 +25,9 @@ class ActivityEntry extends Model
     {
         return $this->belongsTo(Member::class);
     }
+
+    public function toFeedEntry(): array
+    {
+        return $this->only(['id', 'member_id', 'revision', 'type', 'started_at', 'occurred_at', 'is_weekly', 'data']);
+    }
 }

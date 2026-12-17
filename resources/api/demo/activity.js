@@ -1,4 +1,7 @@
 import { activityWeek } from "../../game/activity";
+import { buildActivityRecap } from "../../game/activity-recap";
+import { skillsInBackendOrder } from "../requests/group-data";
+import { EXPERIENCE_90, EXPERIENCE_99 } from "./fixtures";
 
 export function populateActivity(state) {
   const now = Date.now();
@@ -61,7 +64,7 @@ export function populateActivity(state) {
       { item_id: 23956, quantity: 1, value: 5_000_000, source: "The Gauntlet", new_collection_item: true },
     ],
     ["Gary", "diary", 2 * 24 * 60 + 50, { region: "Varrock", tier: "Medium", tasks: [0, 1], complete: false }],
-    ["xXgamerXx", "xp", 4, { skills: { Ranged: 18_600, Hitpoints: 6200 } }],
+    ["xXgamerXx", "xp", 4, { skills: { Ranged: 18_600, Hitpoints: 6200, Runecraft: 42_000 } }],
     ["xXgamerXx", "quest", 24 * 60 + 80, { quest_id: 86, quest_name: "Lost City" }],
     [
       "xXgamerXx",
@@ -101,6 +104,26 @@ export function populateActivity(state) {
   }
 
   state.nextActivityIdentifier = samples.length + 1;
+}
+
+export function demoActivityRecap(state, memberStates) {
+  const viewer = memberStates.get("Gary").id;
+  const end = Date.now();
+  const start = end - 8 * 60 * 60 * 1000;
+  const entries = structuredClone(
+    [...state.activities.values()].filter((entry) => entry.member_id !== viewer && entry.occurred_at > start),
+  );
+  const baseline = { Cooking: 51_000, Strength: EXPERIENCE_90 - 2000, Runecraft: EXPERIENCE_99 - 32_000 };
+  const before = skillsInBackendOrder.map((skill) => baseline[skill] ?? 1_000_000);
+  const skills = entries
+    .filter((entry) => entry.type === "xp")
+    .map((entry) => ({
+      member_id: entry.member_id,
+      before,
+      after: skillsInBackendOrder.map((skill, index) => before[index] + (entry.data.skills[skill] ?? 0)),
+    }));
+
+  return buildActivityRecap({ started_at: start, ended_at: end, entries, skills }, memberStates, viewer);
 }
 
 export function advanceActivity(state, members) {

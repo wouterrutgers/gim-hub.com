@@ -19,13 +19,31 @@
 
   const props = defineProps({
     players: { type: Array, required: true },
+    recap: { type: Object, default: null },
     filterEntry: { type: Function, required: true },
     periodLabel: { type: Function, required: true },
   });
   const emit = defineEmits(["open-collection-log"]);
   const gameDataStore = useGameDataStore();
   const active = ref(true);
-  const sources = shallowRef(new Map());
+  const liveSources = shallowRef(new Map());
+  const sources = computed(function comparisonSources() {
+    if (!props.recap) {
+      return liveSources.value;
+    }
+
+    const recapSources = new Map();
+
+    for (const { identifier } of props.players) {
+      const entries = props.recap.entries.filter(function byPlayer(entry) {
+        return entry.member_id === identifier;
+      });
+      const period = { key: "recap", kind: "recap", started_at: props.recap.started_at, entries };
+      recapSources.set(identifier, { history: { loaded: true, periods: [period] } });
+    }
+
+    return recapSources;
+  });
   const visibleThrough = shallowRef();
 
   onActivated(function resumePolling() {
@@ -37,10 +55,10 @@
 
   watch(
     function selectedPlayers() {
-      return props.players;
+      return props.recap ? [] : props.players;
     },
     function synchronizePlayers(players) {
-      const next = new Map(sources.value);
+      const next = new Map(liveSources.value);
 
       for (const [identifier, source] of next) {
         if (
@@ -66,13 +84,13 @@
         next.set(player.identifier, { scope, history });
       }
 
-      sources.value = next;
+      liveSources.value = next;
     },
     { immediate: true },
   );
 
   onBeforeUnmount(function stopHistories() {
-    for (const source of sources.value.values()) {
+    for (const source of liveSources.value.values()) {
       source.scope.stop();
     }
   });
@@ -135,6 +153,10 @@
       });
   });
   const periods = computed(function visiblePeriods() {
+    if (props.recap) {
+      return allPeriods.value;
+    }
+
     return allPeriods.value.filter(function inVisibleRange(period) {
       return (
         !visibleThrough.value ||
@@ -163,7 +185,7 @@
   });
 
   watchEffect(function loadMissingHistory() {
-    if (!active.value || loading.value || loadingOlder.value || allPeriods.value.length === 0) {
+    if (props.recap || !active.value || loading.value || loadingOlder.value || allPeriods.value.length === 0) {
       return;
     }
 
@@ -211,6 +233,7 @@
     tabindex="0"
     @scroll="onScroll"
   >
+    <slot />
     <p v-if="props.players.length === 0" class="activity-empty">Select players to compare.</p>
     <p v-else-if="!loading && periods.length === 0" class="activity-empty">No activity matches these filters.</p>
     <p

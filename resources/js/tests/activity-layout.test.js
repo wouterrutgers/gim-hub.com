@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { createTestApplication, createTestPinia } from "./vue-test-helpers";
 import { createApplicationRouter } from "../../router";
 import { useApiStore } from "../../stores/api";
+import { usePlayerPreferencesStore } from "../../stores/player-preferences";
 import { useImageStore } from "../../stores/images";
 import App from "../../components/app/App.vue";
 
@@ -24,6 +25,88 @@ vi.mock("../../api/requests/changelog", function changelog() {
 });
 
 describe("persistent activity layout", function activityLayout() {
+  it("keeps the recap interval and teammates when switching from the timeline to comparison", async function compareRecap() {
+    vi.useFakeTimers();
+    const { container, router } = await mountLayout([
+      { id: 10, name: "Alice" },
+      { id: 20, name: "Bob" },
+    ]);
+    container.querySelector(".activity-toggle").click();
+    await nextTick();
+    const fetch = vi.spyOn(useApiStore().client, "fetchPlayerActivity");
+    const now = Date.now();
+    const entry = {
+      id: 1,
+      member_id: 20,
+      type: "xp",
+      started_at: now - 60_000,
+      occurred_at: now,
+      data: { skills: { Attack: 125 } },
+    };
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.head.innerHTML = '<meta name="csrf-token" content="test-token">';
+    const visit = vi.fn(function updateVisit(_url, options) {
+      return Response.json({
+        recap: {
+          started_at: now - 7_200_000,
+          ended_at: now,
+          entries: [{ ...entry, revision: 1, is_weekly: false }],
+          skills: [],
+          seen: options.method === "PATCH",
+          dismissed: JSON.parse(options.body).action === "dismiss",
+        },
+      });
+    });
+    vi.stubGlobal("fetch", visit);
+    usePlayerPreferencesStore().selectedMemberId = 10;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(visit).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    const filter = container.querySelector('[aria-label="Filter activity by type"]');
+    filter.value = "boss";
+    filter.dispatchEvent(new Event("change"));
+
+    expect(container.querySelector(".activity-period-filter")).toBeNull();
+    container.querySelector(".activity-dock .recap-timeline").click();
+    await vi.waitFor(function timelineIsReady() {
+      expect(container.querySelector("#activity-page .activity-card")?.textContent).toContain("125 XP");
+    });
+    expect(container.querySelector(".activity-unread")).toBeNull();
+    expect(container.querySelector(".activity-recap")).not.toBeNull();
+    expect(container.querySelector("#filter-activity-drops-input").checked).toBe(false);
+    container.querySelector(".activity-view-toggle button:last-child").click();
+    await vi.advanceTimersByTimeAsync(5000);
+    const comparison = container.querySelector(".activity-comparison-table");
+    expect(comparison.querySelector("thead").textContent).not.toContain("Alice");
+    expect(comparison.querySelector("tbody td").textContent.trim()).toBe("125");
+    expect(fetch).not.toHaveBeenCalled();
+
+    container.querySelector('[aria-label="Dismiss activity recap"]').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(container.querySelector(".activity-recap")).toBeNull();
+    expect(comparison.querySelector("tbody td").textContent.trim()).toBe("125");
+
+    await router.push("/group/items");
+    await vi.waitFor(function liveFeedRestored() {
+      expect(container.querySelector(".activity-dock #filter-activity-drops-input")?.checked).toBe(true);
+    });
+    expect(container.querySelector(".activity-period-filter")).toBeNull();
+    expect(filter.value).toBe("boss");
+    await router.push("/group/activity");
+    await vi.waitFor(function comparisonRestored() {
+      expect(container.querySelector("#activity-page .activity-comparison-table")).toBe(comparison);
+    });
+    const period = container.querySelector('[aria-label="Filter activity by period"]');
+    period.selectedIndex = 0;
+    period.dispatchEvent(new Event("change"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(comparison.querySelector("thead").textContent).toContain("Alice");
+    expect(comparison.querySelector("tbody")).toBeNull();
+    expect(container.querySelector("#filter-activity-drops-input").checked).toBe(true);
+  });
+
   it("keeps comparison values visible while resuming a paused refresh without duplicate requests", async function resumeComparison() {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-10T12:00:00Z"));

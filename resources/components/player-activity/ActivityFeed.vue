@@ -2,7 +2,6 @@
   import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
   import { useRouter } from "vue-router";
   import { isRecentActivitySession } from "../../game/activity";
-  import { recapRange } from "../../game/activity-recap";
   import { useApiStore } from "../../stores/api";
   import { useActivityStore } from "../../stores/activity";
   import { useActivityRecapStore } from "../../stores/activity-recap";
@@ -34,9 +33,9 @@
   });
   const liveType = ref("");
   const recapType = ref("");
-  const sinceLastVisit = ref(false);
+  const sinceLastRead = ref(false);
   const recap = computed(function selectedRecap() {
-    return !props.collapsible && sinceLastVisit.value ? recapStore.period : null;
+    return !props.collapsible && sinceLastRead.value ? recapStore.period : null;
   });
   const typeFilter = computed({
     get() {
@@ -67,7 +66,7 @@
     () => recapStore.period,
     function resetPeriod(period) {
       if (!period) {
-        sinceLastVisit.value = false;
+        sinceLastRead.value = false;
         recapType.value = "";
         recapDropFilter.value = false;
       }
@@ -77,9 +76,7 @@
   async function viewRecap() {
     const fromSidebar = props.collapsible;
     showTimeline.value = true;
-    sinceLastVisit.value = true;
-    recapType.value = "";
-    recapDropFilter.value = false;
+    sinceLastRead.value = true;
     await router.push("/group/activity");
     window.requestAnimationFrame(function focusTimelineAfterTeleport() {
       if (!props.collapsible && scroller.value) {
@@ -177,7 +174,7 @@
 
   function periodLabel(period) {
     if (period.kind === "recap") {
-      return "Since last visit";
+      return "Since last read";
     }
 
     const date = new Date(period.started_at);
@@ -273,7 +270,7 @@
   watch(
     [
       typeFilter,
-      recap,
+      () => Boolean(recap.value),
       filterDrops,
       comparing,
       function selectedComparisonPlayers() {
@@ -309,7 +306,6 @@
     <header class="activity-feed-header">
       <div>
         <component :is="props.collapsible ? 'h2' : 'h1'">Group activity</component>
-        <span v-if="recap && recapStore.dismissed" class="activity-feed-period">{{ recapRange(recap) }}</span>
         <RouterLink
           v-if="props.collapsible"
           to="/group/activity"
@@ -342,9 +338,9 @@
     </header>
     <div class="activity-feed-filters">
       <span v-if="!props.collapsible && recapStore.period" class="select-container activity-period-filter">
-        <select v-model="sinceLastVisit" aria-label="Filter activity by period">
+        <select v-model="sinceLastRead" aria-label="Filter activity by period">
           <option :value="false">All time</option>
-          <option :value="true">Since last visit</option>
+          <option :value="true">Since last read</option>
         </select>
       </span>
       <span class="select-container">
@@ -407,7 +403,7 @@
         :period-label="periodLabel"
         @open-collection-log="openCollectionLog"
       >
-        <ActivityRecap @view-timeline="viewRecap" @dismiss="focusFeed" />
+        <ActivityRecap @view-timeline="viewRecap" @read="focusFeed" />
       </ActivityComparison>
     </KeepAlive>
     <div
@@ -422,7 +418,7 @@
         :sidebar="props.collapsible"
         :in-timeline="Boolean(recap)"
         @view-timeline="viewRecap"
-        @dismiss="focusFeed"
+        @read="focusFeed"
       />
       <p v-if="(!recap && !activityStore.loaded) || !groupStore.loaded" class="activity-empty">Loading activity…</p>
       <p v-else-if="filteredEntries.length === 0 && (recap || !activityStore.olderCursor)" class="activity-empty">

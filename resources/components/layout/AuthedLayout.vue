@@ -49,30 +49,6 @@
   const activityToggle = ref();
   const mainContent = ref();
 
-  watch(
-    [activityFeed, () => activityRecapStore.unread, isActivityPage, () => settingsStore.showActivitySidebar],
-    function trackVisibleRecap([feed, unread, onPage, sidebarOpen], _previous, onCleanup) {
-      if (!feed || !unread || (!onPage && !sidebarOpen)) {
-        return;
-      }
-
-      function markVisibleRecapSeen() {
-        if (onPage || feed.$el.getClientRects().length) {
-          void activityRecapStore.markSeen();
-        }
-      }
-
-      void nextTick(markVisibleRecapSeen);
-      document.addEventListener("visibilitychange", markVisibleRecapSeen);
-      window.addEventListener("resize", markVisibleRecapSeen);
-      onCleanup(function stopTracking() {
-        document.removeEventListener("visibilitychange", markVisibleRecapSeen);
-        window.removeEventListener("resize", markVisibleRecapSeen);
-      });
-    },
-    { flush: "post" },
-  );
-
   function focusMainContent() {
     if (!openModalCount.value) {
       mainContent.value.focus({ preventScroll: true });

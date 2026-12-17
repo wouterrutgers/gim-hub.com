@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class MemberActivityVisit extends Model
@@ -16,13 +15,10 @@ class MemberActivityVisit extends Model
 
     protected $casts = [
         'skills' => 'array',
-        'boss_counts' => 'array',
-        'seen' => 'boolean',
-        'dismissed' => 'boolean',
-        'recap' => 'array',
+        'session_counts' => 'array',
     ];
 
-    public function record(Member $member): void
+    public function recap(Member $member, ?int $readAt): ?array
     {
         $now = CarbonImmutable::now();
         $teammates = Member::where('group_id', '=', $member->group_id)
@@ -37,51 +33,57 @@ class MemberActivityVisit extends Model
             ->whereIn('member_id', $teammates)->where('is_weekly', '=', value: false)
             ->where('occurred_at', '<=', $now->getTimestampMs());
 
-        if ($this->exists && $this->visited_at <= $now->subHours(2)->getTimestampMs()) {
-            $this->recap = $this->snapshot(clone $activity, $skills, $now);
-            $this->ended_at = $now->getTimestampMs();
-            $this->seen = false;
-            $this->dismissed = false;
+        if (! $this->exists || $this->read_at === $readAt) {
+            $this->read_at = $now->getTimestampMs();
+            $this->skills = $skills;
+            // Boss and collection sessions can continue across the read boundary.
+            $this->session_counts = $activity->whereIn('type', ['boss', 'collection'])
+                ->where('updated_at', '>=', $now->subMinutes(35))
+                ->get(['id', 'data'])->mapWithKeys(fn (ActivityEntry $entry): array => [
+                    $entry->id => array_intersect_key($entry->data, array_flip(['count', 'quantity', 'value'])),
+                ])->all();
+            $this->save();
+
+            return null;
         }
 
-        $this->visited_at = $now->getTimestampMs();
-        $this->skills = $skills;
-        // Boss sessions continue for 30 minutes. Uploads allow five minutes of clock skew.
-        $this->boss_counts = $activity->where('type', '=', 'boss')
-            ->where('updated_at', '>=', $now->subMinutes(35))
-            ->get(['id', 'data'])->pluck('data.count', 'id')->all();
-        $this->save();
-    }
-
-    protected function snapshot(Builder $activity, array $skills, CarbonImmutable $now): array
-    {
-        $startedAt = max($this->visited_at, $now->subDays(ActivityEntry::DETAIL_RETENTION_DAYS)->getTimestampMs());
+        $startedAt = max($this->read_at, $now->subDays(ActivityEntry::DETAIL_RETENTION_DAYS)->getTimestampMs());
         $changes = [];
 
-        if ($startedAt === $this->visited_at) {
+        if ($startedAt === $this->read_at) {
             foreach (array_intersect_key($skills, $this->skills) as $memberId => $after) {
                 $changes[] = ['member_id' => $memberId, 'before' => $this->skills[$memberId], 'after' => $after];
             }
         }
 
         $entries = [];
-        $bossCounts = $this->boss_counts;
+        $counts = $this->session_counts;
         $activity->where('occurred_at', '>', $startedAt)->orderByDesc('occurred_at')->orderByDesc('id');
 
         foreach ($activity->cursor() as $entry) {
             $item = $entry->toFeedEntry();
 
-            if ($entry->type === 'boss' && isset($bossCounts[$entry->id])) {
-                $item['data']['count'] -= $bossCounts[$entry->id];
+            if (isset($counts[$entry->id])) {
+                foreach ($counts[$entry->id] as $field => $count) {
+                    $item['data'][$field] -= $count;
+                }
 
-                if ($item['data']['count'] <= 0) {
+                if (($item['data']['count'] ?? $item['data']['quantity']) <= 0) {
                     continue;
                 }
+
                 $item['started_at'] = $startedAt;
             }
+
             $entries[] = $item;
         }
 
-        return ['started_at' => $startedAt, 'entries' => $entries, 'skills' => $changes];
+        return [
+            'read_at' => $this->read_at,
+            'started_at' => $startedAt,
+            'ended_at' => $now->getTimestampMs(),
+            'entries' => $entries,
+            'skills' => $changes,
+        ];
     }
 }

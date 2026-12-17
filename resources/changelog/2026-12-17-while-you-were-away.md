@@ -1,5 +1,5 @@
-# While you were away
+# Activity recap
 
-- When you return to GIM Hub after at least two hours, a dot next to **Activity** lets you know your teammates made progress.
-- Open **Activity** or choose **View recap** in the sidebar to see each teammate’s highlight, XP gains, and levels gained.
-- Choose **Since last visit** in **Timeline** or **Compare** to explore the same period, even after you dismiss the recap.
+- A dot next to **Activity** lets you know your teammates made progress, even if you leave GIM Hub open.
+- Open **Activity** or choose **View recap** in the sidebar to see highlights, XP gains, and levels gained. Choose **Since last read** in **Timeline** or **Compare** to explore up to 30 days of progress.
+- The recap keeps growing until you choose **Mark as read**. Opening it or refreshing the page won’t clear it.

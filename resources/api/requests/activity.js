@@ -77,26 +77,24 @@ export async function fetchActivity({ baseURL, credentials, fromTime, cursor }) 
   return responseSchema.parse(await response.json());
 }
 
-const recapStatus = z.object({ ended_at: z.int(), seen: z.boolean(), dismissed: z.boolean() });
 const skillSnapshot = z.array(z.uint32()).length(24);
 const recapResponse = z.object({
   recap: z
-    .union([
-      recapStatus.extend({
-        started_at: z.int(),
-        entries: z.array(activitySchema),
-        skills: z.array(z.object({ member_id: z.int(), before: skillSnapshot, after: skillSnapshot })),
-      }),
-      recapStatus.strict(),
-    ])
+    .object({
+      read_at: z.int(),
+      started_at: z.int(),
+      ended_at: z.int(),
+      entries: z.array(activitySchema),
+      skills: z.array(z.object({ member_id: z.int(), before: skillSnapshot, after: skillSnapshot })),
+    })
     .nullable(),
 });
 
-export async function updateActivityVisit({ baseURL, credentials, memberId, endedAt, action }) {
+export async function updateActivityVisit({ baseURL, credentials, memberId, readAt }) {
   const response = await request(`${baseURL}/group/${credentials.name}/members/${memberId}/activity-visit`, {
-    method: action ? "PATCH" : "POST",
+    method: readAt === undefined ? "POST" : "PATCH",
     headers: { Authorization: credentials.token, "Content-Type": "application/json" },
-    body: JSON.stringify({ ended_at: endedAt, action }),
+    body: JSON.stringify({ read_at: readAt }),
   });
 
   if (!response.ok) {

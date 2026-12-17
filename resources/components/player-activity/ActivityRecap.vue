@@ -9,7 +9,7 @@
   import "./activity-recap.css";
 
   const props = defineProps({ inTimeline: Boolean, sidebar: Boolean });
-  const emit = defineEmits(["dismiss", "view-timeline"]);
+  const emit = defineEmits(["read", "view-timeline"]);
   const store = useActivityRecapStore();
   const gameData = useGameDataStore();
   const desktop = ref();
@@ -64,35 +64,30 @@
   }
 
   watch(
-    [recap, desktop, () => props.sidebar],
+    [() => store.unread, desktop, () => props.sidebar],
     function resetDisclosure() {
       expanded.value = !props.sidebar && desktop.value;
     },
     { immediate: true },
   );
 
-  async function dismiss() {
-    await store.dismiss();
+  async function markRead() {
+    await store.markRead();
 
-    if (store.dismissed) {
-      emit("dismiss");
+    if (!store.unread) {
+      emit("read");
     }
   }
 </script>
 
 <template>
-  <section v-if="recap && !store.dismissed" class="activity-recap" aria-labelledby="recap-title">
+  <section v-if="recap" class="activity-recap" aria-labelledby="recap-title">
     <header>
-      <component :is="props.sidebar ? 'h3' : 'h2'" id="recap-title">While you were away</component>
+      <component :is="props.sidebar ? 'h3' : 'h2'" id="recap-title">Teammate progress</component>
       <span>{{ recapRange(recap) }}</span>
-      <button
-        type="button"
-        class="dialog-close"
-        aria-label="Dismiss activity recap"
-        data-tooltip="Dismiss this recap. You’ll see a new one if your teammates make progress while you’re away for at least 2 hours."
-        :disabled="store.dismissing"
-        @click="dismiss"
-      />
+      <button type="button" class="recap-read" :disabled="store.markingRead" @click="markRead">
+        {{ store.markingRead ? "Saving…" : "Mark as read" }}
+      </button>
     </header>
     <ul id="recap-highlights">
       <li v-for="player in expanded ? players : players.slice(0, 1)" :key="player.id">
@@ -133,6 +128,6 @@
   </section>
   <div v-else-if="store.error" class="player-preferences-save-error rsbackground" role="alert">
     {{ store.error }}
-    <button type="button" class="men-button small" @click="store.visit">Retry</button>
+    <button type="button" class="men-button small" @click="store.refresh">Retry</button>
   </div>
 </template>

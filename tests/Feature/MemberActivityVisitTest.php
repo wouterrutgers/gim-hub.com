@@ -4,25 +4,22 @@ use App\Models\ActivityEntry;
 use App\Models\Member;
 use Illuminate\Support\Str;
 
-it('freezes teammate progress since the last visible visit after two hours away', function (): void {
+it('accumulates teammate progress across visits and resets only when marked as read', function (): void {
     $this->freezeTime();
     $group = $this->createSnapshotGroup();
     $viewer = $this->createCompleteSnapshotMember($group);
     $teammate = $this->createCompleteSnapshotMember($group, 'Bob');
     $shared = $this->createCompleteSnapshotMember($group, Member::SHARED_MEMBER);
     $url = "/api/group/{$group->name}/members/{$viewer->id}/activity-visit";
-    $this->withHeader('Authorization', $group->hash)->postJson($url)->assertExactJson(['recap' => null]);
-
-    $this->travel(119)->minutes();
     $start = now()->getTimestampMs();
     $boss = ActivityEntry::create([
         'member_id' => $teammate->id, 'group_id' => $group->id, 'source_id' => Str::uuid()->toString(),
         'revision' => 1, 'type' => 'boss', 'started_at' => $start - 60_000, 'occurred_at' => $start,
         'data' => ['boss' => 'Vorkath', 'count_type' => 'kill', 'count' => 3, 'total_count' => 103],
     ]);
-    $this->postJson($url)->assertExactJson(['recap' => null]);
+    $this->withHeader('Authorization', $group->hash)->postJson($url)->assertExactJson(['recap' => null]);
 
-    $this->travel(2)->hours();
+    $this->travel(2)->minutes();
     $end = now()->getTimestampMs();
     $boss->update(['revision' => 2, 'occurred_at' => $start + 1000, 'data' => [...$boss->data, 'count' => 5, 'total_count' => 105]]);
     $teammate->getProperty('skills')->update(['value' => array_fill(0, 24, 200)]);
@@ -35,47 +32,53 @@ it('freezes teammate progress since the last visible visit after two hours away'
         ]);
     }
 
-    $recap = $this->postJson($url)->assertOk()
+    $this->postJson($url)->assertOk()->assertJsonPath('recap.read_at', $start)
         ->assertJsonPath('recap.started_at', $start)->assertJsonPath('recap.ended_at', $end)
         ->assertJsonCount(1, 'recap.entries')->assertJsonPath('recap.entries.0.id', $boss->id)
         ->assertJsonPath('recap.entries.0.started_at', $start)->assertJsonPath('recap.entries.0.data.count', 2)
-        ->assertJsonPath('recap.skills', [['member_id' => $teammate->id, 'before' => array_fill(0, 24, 100), 'after' => array_fill(0, 24, 200)]])
-        ->json('recap');
+        ->assertJsonPath('recap.skills', [['member_id' => $teammate->id, 'before' => array_fill(0, 24, 100), 'after' => array_fill(0, 24, 200)]]);
 
     $this->travel(5)->minutes();
     $boss->update(['revision' => 3, 'occurred_at' => now()->getTimestampMs(), 'data' => [...$boss->data, 'count' => 6]]);
     $teammate->getProperty('skills')->update(['value' => array_fill(0, 24, 300)]);
-    $this->postJson($url, ['ended_at' => $end])->assertExactJson(['recap' => ['ended_at' => $end, 'seen' => false, 'dismissed' => false]]);
-    $this->patchJson($url, ['ended_at' => $end, 'action' => 'dismiss'])
-        ->assertExactJson(['recap' => ['ended_at' => $end, 'seen' => true, 'dismissed' => true]]);
-    $this->patchJson($url, ['ended_at' => $end, 'action' => 'seen'])->assertJsonPath('recap.dismissed', true);
-    $this->postJson($url)->assertExactJson(['recap' => [...$recap, 'seen' => true, 'dismissed' => true]]);
+    $this->postJson($url)->assertJsonPath('recap.started_at', $start)
+        ->assertJsonPath('recap.entries.0.data.count', 3)
+        ->assertJsonPath('recap.skills.0.before.0', 100)->assertJsonPath('recap.skills.0.after.0', 300);
 
-    $this->travel(2)->hours();
-    $boss->update(['revision' => 4, 'occurred_at' => $boss->occurred_at + 1000]);
-    $next = $this->postJson($url, ['ended_at' => $end])->assertJsonPath('recap.ended_at', now()->getTimestampMs())
-        ->assertJsonPath('recap.seen', false)->assertJsonPath('recap.dismissed', false)
-        ->assertJsonCount(0, 'recap.entries')->json('recap');
+    $read = now()->getTimestampMs();
+    $this->patchJson($url, ['read_at' => $start])->assertExactJson(['recap' => null]);
+    $this->travel(1)->minute();
+    $boss->update(['revision' => 4, 'occurred_at' => now()->getTimestampMs(), 'data' => [...$boss->data, 'count' => 7]]);
+    $teammate->getProperty('skills')->update(['value' => array_fill(0, 24, 350)]);
 
-    foreach (['seen', 'dismiss'] as $action) {
-        $this->patchJson($url, ['ended_at' => $end, 'action' => $action])->assertExactJson(['recap' => $next]);
-    }
+    $next = $this->postJson($url)->assertJsonPath('recap.started_at', $read)
+        ->assertJsonPath('recap.entries.0.data.count', 1)->assertJsonPath('recap.skills.0.before.0', 300)
+        ->json('recap');
+
+    $this->patchJson($url, ['read_at' => $start])->assertExactJson(['recap' => $next]);
 });
 
-it('syncs a seen recap without dismissing it', function (): void {
+it('only shows new drops in a collection session after marking it as read on another device', function (): void {
     $this->freezeTime();
     $group = $this->createSnapshotGroup();
     $viewer = $this->createCompleteSnapshotMember($group);
+    $teammate = $this->createCompleteSnapshotMember($group, 'Bob');
     $url = "/api/group/{$group->name}/members/{$viewer->id}/activity-visit";
+    $start = now()->getTimestampMs();
     $this->withHeader('Authorization', $group->hash)->postJson($url)->assertOk();
-    $this->travel(2)->hours();
-    $recap = $this->postJson($url)->assertOk()->json('recap');
-    $end = $recap['ended_at'];
 
-    $this->patchJson($url, ['ended_at' => $end, 'action' => 'seen'])->assertOk();
+    $this->travel(1)->minute();
+    $drop = ActivityEntry::create([
+        'member_id' => $teammate->id, 'group_id' => $group->id, 'source_id' => Str::uuid()->toString(),
+        'revision' => 1, 'type' => 'collection', 'started_at' => now()->getTimestampMs(), 'occurred_at' => now()->getTimestampMs(),
+        'data' => ['item_id' => 1, 'quantity' => 2, 'value' => 100],
+    ]);
+    $this->patchJson($url, ['read_at' => $start])->assertOk();
+    $this->postJson($url)->assertJsonCount(0, 'recap.entries');
 
-    $this->postJson($url, ['ended_at' => $end])->assertExactJson(['recap' => ['ended_at' => $end, 'seen' => true, 'dismissed' => false]]);
-    $this->postJson($url)->assertExactJson(['recap' => [...$recap, 'seen' => true]]);
+    $this->travel(1)->minute();
+    $drop->update(['revision' => 2, 'occurred_at' => now()->getTimestampMs(), 'data' => [...$drop->data, 'quantity' => 3, 'value' => 150]]);
+    $this->postJson($url)->assertJsonPath('recap.entries.0.data.quantity', 1)->assertJsonPath('recap.entries.0.data.value', 50);
 });
 
 it('clips long absences to the last 30 days without using older skill totals', function (): void {
@@ -109,6 +112,6 @@ it('returns 404 for another group member or shared storage', function (): void {
     foreach ([$other, $shared] as $member) {
         $url = "/api/group/{$group->name}/members/{$member->id}/activity-visit";
         $this->postJson($url)->assertNotFound();
-        $this->patchJson($url, ['ended_at' => now()->getTimestampMs(), 'action' => 'dismiss'])->assertNotFound();
+        $this->patchJson($url, ['read_at' => now()->getTimestampMs()])->assertNotFound();
     }
 });

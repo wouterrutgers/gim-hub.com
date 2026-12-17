@@ -69,7 +69,7 @@
   padding-inline: 10px;
 }
 
-.activity-feed .activity-view-toggle .men-button[aria-pressed="true"] {
+.activity-feed .activity-view-toggle .men-button.active {
   border-color: var(--orange);
   background: var(--selected);
   color: var(--text);
@@ -329,7 +329,7 @@
 .activity-page-feed .activity-feed-header {
   display: grid;
   grid-template-columns: minmax(0, max-content) auto;
-  align-items: start;
+  align-items: center;
   justify-content: start;
   gap: 12px;
   padding: 20px 20px 12px;
@@ -341,7 +341,7 @@
 
 .activity-page-feed .activity-view-toggle {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-left: 0;
 }
 
@@ -548,7 +548,7 @@
   }
 }
 
-@container activity-page (width < 400px) {
+@container activity-page (width < 500px) {
   .activity-page-feed .activity-feed-header {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

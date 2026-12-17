@@ -72,19 +72,21 @@ describe("persistent activity layout", function activityLayout() {
 
     expect(container.querySelector(".activity-period-filter")).toBeNull();
     expect(container.querySelector(".activity-dock .activity-recap")).toBeNull();
-    await router.push("/group/activity");
+    const activityLink = container.querySelector('#app-navigation [aria-label="Activity"]');
+    activityLink.click();
     await vi.waitFor(function recapIsReady() {
-      expect(container.querySelector("#activity-page .recap-timeline")).not.toBeNull();
+      expect(container.querySelector("#activity-page .activity-recap")).not.toBeNull();
     });
+    expect(container.querySelector(".activity-feed-filters")).toBeNull();
     const fetch = vi.spyOn(useApiStore().client, "fetchPlayerActivity");
-    container.querySelector("#activity-page .recap-timeline").click();
+    container.querySelector(".activity-recap footer button").click();
     await vi.waitFor(function timelineIsReady() {
       expect(container.querySelector("#activity-page .activity-card")?.textContent).toContain("125 XP");
     });
     expect(container.querySelector(".activity-unread")).not.toBeNull();
-    expect(container.querySelector(".activity-recap")).not.toBeNull();
+    expect(container.querySelector(".activity-recap")).toBeNull();
     expect(container.querySelector("#filter-activity-drops-input").checked).toBe(false);
-    container.querySelector(".activity-view-toggle button:last-child").click();
+    container.querySelector(".activity-view-toggle a:last-child").click();
     await vi.advanceTimersByTimeAsync(5000);
     const comparison = container.querySelector(".activity-comparison-table");
     expect(comparison.querySelector("thead").textContent).not.toContain("Alice");
@@ -96,8 +98,8 @@ describe("persistent activity layout", function activityLayout() {
       expect(container.querySelector(".activity-dock #filter-activity-drops-input")?.checked).toBe(true);
     });
     expect(container.querySelector(".activity-period-filter")).toBeNull();
-    expect(filter.value).toBe("boss");
-    await router.push("/group/activity");
+    expect(container.querySelector('[aria-label="Filter activity by type"]').value).toBe("boss");
+    container.querySelector(".activity-page-link").click();
     await vi.waitFor(function comparisonRestored() {
       expect(container.querySelector("#activity-page .activity-comparison-table")).toBe(comparison);
     });
@@ -113,13 +115,19 @@ describe("persistent activity layout", function activityLayout() {
     period.selectedIndex = 1;
     period.dispatchEvent(new Event("change"));
     await nextTick();
-    container.querySelector(".recap-read").click();
+    container.querySelector(".activity-view-toggle a").click();
+    await vi.advanceTimersByTimeAsync(0);
+    container.querySelector(".activity-recap header button").click();
     await vi.advanceTimersByTimeAsync(0);
     expect(JSON.parse(recapRequest.mock.lastCall[1].body)).toEqual({ read_at: now - 120_000 });
     expect(container.querySelector(".activity-unread")).toBeNull();
     expect(container.querySelector(".activity-recap")).toBeNull();
     expect(container.querySelector(".activity-period-filter")).toBeNull();
-    expect(filter.value).toBe("boss");
+    expect(container.querySelector('#activity-page [role="status"]')).toBe(document.activeElement);
+    activityLink.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(container.querySelector(".activity-comparison-table")).toBe(comparison);
+    expect(container.querySelector('[aria-label="Filter activity by type"]').value).toBe("boss");
   });
 
   it("keeps comparison values visible while resuming a paused refresh without duplicate requests", async function resumeComparison() {

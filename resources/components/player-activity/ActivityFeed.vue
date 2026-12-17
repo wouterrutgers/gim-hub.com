@@ -1,5 +1,6 @@
 <script setup>
   import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+  import { useRoute, useRouter } from "vue-router";
   import { isRecentActivitySession } from "../../game/activity";
   import { useApiStore } from "../../stores/api";
   import { useActivityStore } from "../../stores/activity";
@@ -15,6 +16,8 @@
   import "./activity-feed.css";
 
   const props = defineProps({ collapsible: { type: Boolean, default: true } });
+  const route = useRoute();
+  const router = useRouter();
   const apiStore = useApiStore();
   const activityStore = useActivityStore();
   const recapStore = useActivityRecapStore();
@@ -25,10 +28,15 @@
   const earlierActivityMarker = ref();
   const comparisonScroller = ref();
   const excludedMembers = ref(new Set());
-  const showTimeline = ref(false);
-  const comparing = computed(function comparingPlayers() {
-    return !props.collapsible && !showTimeline.value;
+  const views = [
+    { label: "Recap", value: "recap" },
+    { label: "Timeline", value: "timeline" },
+    { label: "Compare", value: undefined },
+  ];
+  const activeView = computed(function getActiveView() {
+    return props.collapsible ? "timeline" : views.find((view) => view.value === route.query.view)?.value;
   });
+  const comparing = computed(() => activeView.value === undefined);
   const liveType = ref("");
   const recapType = ref("");
   const sinceLastRead = ref(false);
@@ -71,19 +79,10 @@
     },
   );
 
-  async function viewRecap() {
-    showTimeline.value = true;
+  async function explore(view) {
     sinceLastRead.value = true;
+    await router.push({ query: { view: view === "compare" ? undefined : view } });
     await nextTick();
-    window.requestAnimationFrame(function focusTimeline() {
-      if (!props.collapsible && scroller.value) {
-        scroller.value.focus();
-        scroller.value.scrollTop = scroller.value.querySelector(".activity-recap")?.offsetHeight ?? 0;
-      }
-    });
-  }
-
-  function focusFeed() {
     const element = comparing.value ? comparisonScroller.value.$el : scroller.value;
     element.focus({ preventScroll: true });
   }
@@ -301,12 +300,7 @@
     <header class="activity-feed-header">
       <div>
         <component :is="props.collapsible ? 'h2' : 'h1'">Group activity</component>
-        <RouterLink
-          v-if="props.collapsible"
-          to="/group/activity"
-          class="activity-page-link"
-          @click="showTimeline = false"
-        >
+        <RouterLink v-if="props.collapsible" to="/group/activity" class="activity-page-link">
           Compare players <span class="chevron chevron-right" aria-hidden="true" />
         </RouterLink>
       </div>
@@ -322,16 +316,36 @@
       >
         <span class="chevron chevron-right" aria-hidden="true" />
       </button>
-      <div v-else class="activity-view-toggle" role="group" aria-label="Activity view">
-        <button type="button" class="men-button" :aria-pressed="!comparing" @click="showTimeline = true">
-          Timeline
-        </button>
-        <button type="button" class="men-button" :aria-pressed="comparing" @click="showTimeline = false">
-          Compare
-        </button>
-      </div>
+      <nav v-else class="activity-view-toggle" aria-label="Activity views">
+        <RouterLink
+          v-for="view in views"
+          :key="view.label"
+          v-slot="{ href, navigate }"
+          :to="{ query: { view: view.value } }"
+          custom
+        >
+          <a
+            :href="href"
+            class="men-button"
+            :class="{ active: activeView === view.value }"
+            :aria-current="activeView === view.value ? 'page' : undefined"
+            @click="navigate"
+          >
+            {{ view.label }}
+          </a>
+        </RouterLink>
+      </nav>
     </header>
-    <div class="activity-feed-filters">
+    <div
+      v-if="activeView === 'recap'"
+      class="activity-feed-scroll"
+      role="region"
+      aria-label="Activity recap"
+      tabindex="0"
+    >
+      <ActivityRecap @explore="explore" />
+    </div>
+    <div v-else class="activity-feed-filters">
       <span v-if="!props.collapsible && recapStore.period" class="select-container activity-period-filter">
         <select v-model="sinceLastRead" aria-label="Filter activity by period">
           <option :value="false">All time</option>
@@ -397,24 +411,16 @@
         :filter-entry="matches"
         :period-label="periodLabel"
         @open-collection-log="openCollectionLog"
-      >
-        <ActivityRecap @view-timeline="viewRecap" @read="focusFeed" />
-      </ActivityComparison>
+      />
     </KeepAlive>
     <div
-      v-if="!comparing"
+      v-if="activeView === 'timeline'"
       ref="scroller"
       class="activity-feed-scroll"
       :role="props.collapsible ? undefined : 'region'"
       :aria-label="props.collapsible ? undefined : 'Group activity timeline'"
       :tabindex="props.collapsible ? -1 : 0"
     >
-      <ActivityRecap
-        v-if="!props.collapsible"
-        :in-timeline="Boolean(recap)"
-        @view-timeline="viewRecap"
-        @read="focusFeed"
-      />
       <p v-if="(!recap && !activityStore.loaded) || !groupStore.loaded" class="activity-empty">Loading activity…</p>
       <p v-else-if="filteredEntries.length === 0 && (recap || !activityStore.olderCursor)" class="activity-empty">
         {{ entries.length === 0 ? "No activity yet." : "No activity matches these filters." }}

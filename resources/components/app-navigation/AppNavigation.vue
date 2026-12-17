@@ -132,7 +132,7 @@
         <AppLink
           v-for="link in primaryLinks"
           :key="link.href"
-          :href="link.href"
+          :href="link.unread ? `${link.href}?view=recap` : link.href"
           :selected="route.path === link.href"
           :aria-label="link.label"
           :aria-description="link.unread ? 'Unread activity' : undefined"

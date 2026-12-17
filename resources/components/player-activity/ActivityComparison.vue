@@ -233,7 +233,6 @@
     tabindex="0"
     @scroll="onScroll"
   >
-    <slot />
     <p v-if="props.players.length === 0" class="activity-empty">Select players to compare.</p>
     <p v-else-if="!loading && periods.length === 0" class="activity-empty">No activity matches these filters.</p>
     <p

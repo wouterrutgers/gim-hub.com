@@ -11,6 +11,9 @@ export const useActivityRecapStore = defineStore("activity-recap", function crea
   const group = useGroupStore();
   const preferences = usePlayerPreferencesStore();
   const period = shallowRef(null);
+  const available = computed(() => api.isDemo || Boolean(preferences.selectedMemberId));
+  const initializing = ref(false);
+  const loading = computed(() => !group.loaded || preferences.pending || initializing.value);
   const unread = computed(() => Boolean(period.value));
   const error = ref();
   const markingRead = ref(false);
@@ -51,6 +54,7 @@ export const useActivityRecapStore = defineStore("activity-recap", function crea
       }
     } finally {
       if (current === requestId) {
+        initializing.value = false;
         markingRead.value = false;
       }
     }
@@ -74,6 +78,7 @@ export const useActivityRecapStore = defineStore("activity-recap", function crea
     [() => api.client, () => preferences.selectedMemberId, () => group.loaded],
     function trackRecap([client, memberId, loaded], _previous, onCleanup) {
       requestId++;
+      initializing.value = false;
       period.value = null;
       readAt = undefined;
       markingRead.value = false;
@@ -89,6 +94,7 @@ export const useActivityRecapStore = defineStore("activity-recap", function crea
         return;
       }
 
+      initializing.value = true;
       void refresh();
       const timer = window.setInterval(refresh, 60_000);
       document.addEventListener("visibilitychange", refresh);
@@ -100,5 +106,5 @@ export const useActivityRecapStore = defineStore("activity-recap", function crea
     { immediate: true },
   );
 
-  return { period, unread, markingRead, error, refresh, markRead };
+  return { period, available, loading, unread, markingRead, error, refresh, markRead };
 });

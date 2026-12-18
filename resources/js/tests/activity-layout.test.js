@@ -54,7 +54,10 @@ describe("persistent activity layout", function activityLayout() {
           started_at: now - 120_000,
           ended_at: now,
           read_at: now - 120_000,
-          entries: [{ ...entry, revision: 1, is_weekly: false }],
+          entries: [
+            { ...entry, revision: 1, is_weekly: false },
+            { ...entry, id: 2, member_id: 10, revision: 1, is_weekly: false, data: { skills: { Attack: 75 } } },
+          ],
           skills: [],
         },
       });
@@ -81,7 +84,9 @@ describe("persistent activity layout", function activityLayout() {
     const fetch = vi.spyOn(useApiStore().client, "fetchPlayerActivity");
     container.querySelector(".activity-recap footer button").click();
     await vi.waitFor(function timelineIsReady() {
-      expect(container.querySelector("#activity-page .activity-card")?.textContent).toContain("125 XP");
+      const timeline = container.querySelector("#activity-page .activity-timeline");
+      expect(timeline?.textContent).toContain("125 XP");
+      expect(timeline.textContent).toContain("75 XP");
     });
     expect(container.querySelector(".activity-unread")).not.toBeNull();
     expect(container.querySelector(".activity-recap")).toBeNull();
@@ -89,8 +94,8 @@ describe("persistent activity layout", function activityLayout() {
     container.querySelector(".activity-view-toggle a:last-child").click();
     await vi.advanceTimersByTimeAsync(5000);
     const comparison = container.querySelector(".activity-comparison-table");
-    expect(comparison.querySelector("thead").textContent).not.toContain("Alice");
-    expect(comparison.querySelector("tbody td").textContent.trim()).toBe("125");
+    expect(comparison.querySelector("thead").textContent).toContain("Alice");
+    expect(comparison.querySelector("tbody td").textContent.trim()).toBe("75");
     expect(fetch).not.toHaveBeenCalled();
 
     await router.push("/group/items");
@@ -103,7 +108,7 @@ describe("persistent activity layout", function activityLayout() {
     await vi.waitFor(function comparisonRestored() {
       expect(container.querySelector("#activity-page .activity-comparison-table")).toBe(comparison);
     });
-    expect(comparison.querySelector("tbody td").textContent.trim()).toBe("125");
+    expect(comparison.querySelector("tbody td:last-child").textContent.trim()).toBe("125");
     const period = container.querySelector('[aria-label="Filter activity by period"]');
     period.selectedIndex = 0;
     period.dispatchEvent(new Event("change"));

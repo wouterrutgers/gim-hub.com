@@ -124,19 +124,20 @@ export function buildActivityRecap(recap, memberStates, memberId) {
   let partial = false;
 
   for (const [name, { id }] of memberStates) {
-    if (id === memberId || name === "@SHARED") {
+    if (name === "@SHARED") {
       continue;
     }
 
     const progress = playerActivity(recap, id);
 
-    if (!progress.entries.length) {
+    entries.push(...progress.entries);
+
+    if (id === memberId || !progress.entries.length) {
       continue;
     }
 
     const [entry] = combineActivityEntries(progress.entries).sort(bestFirst);
     players.push({ id, name, entry, experience: progress.experience, levels: progress.levels });
-    entries.push(...progress.entries);
     experience += progress.experience ?? 0;
     levels += progress.levels ?? 0;
     partial ||= progress.experience === null;
@@ -157,7 +158,6 @@ export function buildActivityRecap(recap, memberStates, memberId) {
     started_at: recap.started_at,
     ended_at: recap.ended_at,
     entries,
-    memberId,
     players,
     experience,
     levels,

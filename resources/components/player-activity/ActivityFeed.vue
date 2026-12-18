@@ -1,5 +1,5 @@
 <script setup>
-  import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+  import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
   import { useRoute, useRouter } from "vue-router";
   import { isRecentActivitySession } from "../../game/activity";
   import { useApiStore } from "../../stores/api";
@@ -37,44 +37,27 @@
     return props.collapsible ? "timeline" : views.find((view) => view.value === route.query.view)?.value;
   });
   const comparing = computed(() => activeView.value === undefined);
-  const liveType = ref("");
-  const recapType = ref("");
   const sinceLastRead = ref(false);
   const recap = computed(function selectedRecap() {
     return !props.collapsible && sinceLastRead.value ? recapStore.period : null;
   });
-  const typeFilter = computed({
-    get() {
-      return recap.value ? recapType.value : liveType.value;
+  const liveFilters = reactive({
+    type: "",
+    get filterDrops() {
+      return settingsStore.filterActivityDrops;
     },
-    set(type) {
-      if (recap.value) {
-        recapType.value = type;
-      } else {
-        liveType.value = type;
-      }
+    set filterDrops(enabled) {
+      settingsStore.setFilterActivityDrops(enabled);
     },
   });
-  const recapDropFilter = ref(false);
-  const filterDrops = computed({
-    get() {
-      return recap.value ? recapDropFilter.value : settingsStore.filterActivityDrops;
-    },
-    set(enabled) {
-      if (recap.value) {
-        recapDropFilter.value = enabled;
-      } else {
-        settingsStore.setFilterActivityDrops(enabled);
-      }
-    },
-  });
+  const recapFilters = ref({ type: "", filterDrops: false });
+  const filters = computed(() => (recap.value ? recapFilters.value : liveFilters));
   watch(
     () => recapStore.period,
     function resetPeriod(period) {
       if (!period) {
         sinceLastRead.value = false;
-        recapType.value = "";
-        recapDropFilter.value = false;
+        recapFilters.value = { type: "", filterDrops: false };
       }
     },
   );
@@ -102,8 +85,8 @@
   const members = computed(function getMembers() {
     return new Map(
       [...groupStore.memberStates]
-        .filter(function player([name, member]) {
-          return name !== "@SHARED" && member.id !== recap.value?.memberId;
+        .filter(function player([name]) {
+          return name !== "@SHARED";
         })
         .map(function memberIdentity([name, member]) {
           return [member.id, name];
@@ -138,12 +121,12 @@
   }
 
   function matches(entry) {
+    const { type, filterDrops } = filters.value;
+
     return (
       members.value.has(entry.member_id) &&
-      (!filterDrops.value || entry.type !== "collection") &&
-      (!typeFilter.value ||
-        entry.type === typeFilter.value ||
-        (typeFilter.value === "loot" && entry.type === "collection"))
+      (!filterDrops || entry.type !== "collection") &&
+      (!type || entry.type === type || (type === "loot" && entry.type === "collection"))
     );
   }
 
@@ -263,9 +246,9 @@
 
   watch(
     [
-      typeFilter,
-      () => Boolean(recap.value),
-      filterDrops,
+      filters,
+      () => filters.value.type,
+      () => filters.value.filterDrops,
       comparing,
       function selectedComparisonPlayers() {
         return comparisonPlayers.value
@@ -353,7 +336,7 @@
         </select>
       </span>
       <span class="select-container">
-        <select v-model="typeFilter" aria-label="Filter activity by type">
+        <select v-model="filters.type" aria-label="Filter activity by type">
           <option value="">All activity</option>
           <option value="xp">XP</option>
           <option value="level">Levels</option>
@@ -367,7 +350,7 @@
         class="activity-drop-filter"
         data-tooltip="Only show drops worth at least 1m GP or new collection log unlocks. Other activity is always shown."
       >
-        <input id="filter-activity-drops-input" v-model="filterDrops" type="checkbox" />
+        <input id="filter-activity-drops-input" v-model="filters.filterDrops" type="checkbox" />
         <label for="filter-activity-drops-input"><span>Filter drops</span></label>
       </div>
     </div>

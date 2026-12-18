@@ -4,7 +4,7 @@ use App\Models\ActivityEntry;
 use App\Models\Member;
 use Illuminate\Support\Str;
 
-it('accumulates teammate progress across visits and resets only when marked as read', function (): void {
+it('accumulates group progress across visits and resets only when marked as read', function (): void {
     $this->freezeTime();
     $group = $this->createSnapshotGroup();
     $viewer = $this->createCompleteSnapshotMember($group);
@@ -34,16 +34,20 @@ it('accumulates teammate progress across visits and resets only when marked as r
 
     $this->postJson($url)->assertOk()->assertJsonPath('recap.read_at', $start)
         ->assertJsonPath('recap.started_at', $start)->assertJsonPath('recap.ended_at', $end)
-        ->assertJsonCount(1, 'recap.entries')->assertJsonPath('recap.entries.0.id', $boss->id)
-        ->assertJsonPath('recap.entries.0.started_at', $start)->assertJsonPath('recap.entries.0.data.count', 2)
-        ->assertJsonPath('recap.skills', [['member_id' => $teammate->id, 'before' => array_fill(0, 24, 100), 'after' => array_fill(0, 24, 200)]]);
+        ->assertJsonCount(2, 'recap.entries')->assertJsonPath('recap.entries.0.member_id', $viewer->id)
+        ->assertJsonPath('recap.entries.1.id', $boss->id)
+        ->assertJsonPath('recap.entries.1.started_at', $start)->assertJsonPath('recap.entries.1.data.count', 2)
+        ->assertJsonPathCanonicalizing('recap.skills', [
+            ['member_id' => $viewer->id, 'before' => array_fill(0, 24, 100), 'after' => array_fill(0, 24, 100)],
+            ['member_id' => $teammate->id, 'before' => array_fill(0, 24, 100), 'after' => array_fill(0, 24, 200)],
+        ]);
 
     $this->travel(5)->minutes();
     $boss->update(['revision' => 3, 'occurred_at' => now()->getTimestampMs(), 'data' => [...$boss->data, 'count' => 6]]);
     $teammate->getProperty('skills')->update(['value' => array_fill(0, 24, 300)]);
     $this->postJson($url)->assertJsonPath('recap.started_at', $start)
         ->assertJsonPath('recap.entries.0.data.count', 3)
-        ->assertJsonPath('recap.skills.0.before.0', 100)->assertJsonPath('recap.skills.0.after.0', 300);
+        ->assertJsonFragment(['before' => array_fill(0, 24, 100), 'after' => array_fill(0, 24, 300)]);
 
     $read = now()->getTimestampMs();
     $this->patchJson($url, ['read_at' => $start])->assertExactJson(['recap' => null]);
@@ -52,7 +56,7 @@ it('accumulates teammate progress across visits and resets only when marked as r
     $teammate->getProperty('skills')->update(['value' => array_fill(0, 24, 350)]);
 
     $next = $this->postJson($url)->assertJsonPath('recap.started_at', $read)
-        ->assertJsonPath('recap.entries.0.data.count', 1)->assertJsonPath('recap.skills.0.before.0', 300)
+        ->assertJsonPath('recap.entries.0.data.count', 1)->assertJsonFragment(['before' => array_fill(0, 24, 300)])
         ->json('recap');
 
     $this->patchJson($url, ['read_at' => $start])->assertExactJson(['recap' => $next]);

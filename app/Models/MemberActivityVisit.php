@@ -21,16 +21,15 @@ class MemberActivityVisit extends Model
     public function recap(Member $member, ?int $readAt): ?array
     {
         $now = CarbonImmutable::now();
-        $teammates = Member::where('group_id', '=', $member->group_id)
-            ->where('name', '!=', Member::SHARED_MEMBER)
-            ->where('id', '!=', $member->id)->pluck('id');
-        $skills = MemberProperty::whereIn('member_id', $teammates)->where('key', '=', 'skills')
+        $memberIds = Member::where('group_id', '=', $member->group_id)
+            ->where('name', '!=', Member::SHARED_MEMBER)->pluck('id');
+        $skills = MemberProperty::whereIn('member_id', $memberIds)->where('key', '=', 'skills')
             ->pluck('value', 'member_id')
             ->filter(fn (mixed $values): bool => is_array($values) && array_is_list($values) && count($values) === 24
                 && array_all($values, fn (mixed $xp): bool => is_int($xp) && $xp >= 0 && $xp <= 4294967295))
             ->all();
         $activity = ActivityEntry::where('group_id', '=', $member->group_id)
-            ->whereIn('member_id', $teammates)->where('is_weekly', '=', value: false)
+            ->whereIn('member_id', $memberIds)->where('is_weekly', '=', value: false)
             ->where('occurred_at', '<=', $now->getTimestampMs());
 
         if (! $this->exists || $this->read_at === $readAt) {

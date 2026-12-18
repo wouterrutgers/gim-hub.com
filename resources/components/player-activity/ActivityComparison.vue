@@ -32,12 +32,11 @@
       return liveSources.value;
     }
 
+    const entriesByPlayer = Map.groupBy(props.recap.entries, (entry) => entry.member_id);
     const recapSources = new Map();
 
     for (const { identifier } of props.players) {
-      const entries = props.recap.entries.filter(function byPlayer(entry) {
-        return entry.member_id === identifier;
-      });
+      const entries = entriesByPlayer.get(identifier) ?? [];
       const period = { key: "recap", kind: "recap", started_at: props.recap.started_at, entries };
       recapSources.set(identifier, { history: { loaded: true, periods: [period] } });
     }
@@ -55,33 +54,29 @@
 
   watch(
     function selectedPlayers() {
-      return props.recap ? [] : props.players;
+      return new Set(props.recap ? [] : props.players.map((player) => player.identifier));
     },
-    function synchronizePlayers(players) {
+    function synchronizePlayers(identifiers) {
       const next = new Map(liveSources.value);
 
       for (const [identifier, source] of next) {
-        if (
-          !players.some(function selected(player) {
-            return player.identifier === identifier;
-          })
-        ) {
+        if (!identifiers.has(identifier)) {
           source.scope.stop();
           next.delete(identifier);
         }
       }
 
-      for (const player of players) {
-        if (next.has(player.identifier)) {
+      for (const identifier of identifiers) {
+        if (next.has(identifier)) {
           continue;
         }
 
         visibleThrough.value = undefined;
         const scope = effectScope();
         const history = scope.run(function startHistory() {
-          return reactive(createPlayerActivityHistory(ref(player.identifier), active));
+          return reactive(createPlayerActivityHistory(ref(identifier), active));
         });
-        next.set(player.identifier, { scope, history });
+        next.set(identifier, { scope, history });
       }
 
       liveSources.value = next;

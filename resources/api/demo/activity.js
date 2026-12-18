@@ -110,9 +110,7 @@ export function demoActivityRecap(state, memberStates) {
   const viewer = memberStates.get("Gary").id;
   const end = Date.now();
   const start = end - 8 * 60 * 60 * 1000;
-  const entries = structuredClone(
-    [...state.activities.values()].filter((entry) => entry.member_id !== viewer && entry.occurred_at > start),
-  );
+  const entries = structuredClone([...state.activities.values()].filter((entry) => entry.occurred_at > start));
   const baseline = { Cooking: 51_000, Strength: EXPERIENCE_90 - 2000, Runecraft: EXPERIENCE_99 - 32_000 };
   const before = skillsInBackendOrder.map((skill) => baseline[skill] ?? 1_000_000);
   const skills = entries

@@ -9218,6 +9218,22 @@
       "label": "Necklace mould, Furnace, Crafting 22"
     }
   ],
+  "1658": [
+    {
+      "quantity": 1,
+      "ingredients": [
+        {
+          "itemId": 1605,
+          "quantity": 1
+        },
+        {
+          "itemId": 2357,
+          "quantity": 1
+        }
+      ],
+      "label": "Necklace mould, Furnace, Crafting 29"
+    }
+  ],
   "1660": [
     {
       "quantity": 1,

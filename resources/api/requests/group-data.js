@@ -116,7 +116,7 @@ const quiverSchema = z
 
 const INVENTORY_SIZE = 28;
 
-const inventorySchema = z
+export const inventorySchema = z
   .array(z.uint32())
   .length(2 * INVENTORY_SIZE)
   .transform(function mapInventory(flat) {
@@ -244,6 +244,7 @@ const groupDataSchema = z
     z.object({
       id: z.number().int().positive(),
       name: z.string(),
+      live_available: z.boolean().optional(),
       coordinates: coordinatesSchema.nullish().transform(function omitNull(value) {
         return value ?? undefined;
       }),
@@ -394,6 +395,7 @@ function mapMember({
   last_updated,
   last_online_at,
   plugin_status,
+  live_available,
   rune_pouch,
   seed_vault,
   potion_storage,
@@ -447,6 +449,7 @@ function mapMember({
     lastUpdated: last_updated,
     lastOnlineAt: last_online_at,
     pluginStatus: plugin_status,
+    liveAvailable: live_available,
     runePouch: rune_pouch,
     seedVault: seed_vault,
     potionStorage: potion_storage,

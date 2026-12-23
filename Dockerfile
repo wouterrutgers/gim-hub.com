@@ -43,6 +43,15 @@ COPY public ./public
 
 RUN pnpm run bundle
 
+FROM golang:1.26-alpine AS live
+WORKDIR /build
+
+COPY docker/live/go.mod docker/live/go.sum ./
+RUN go mod download
+
+COPY docker/live ./
+RUN CGO_ENABLED=0 GOMAXPROCS=2 go build -p 1 -trimpath -o /live-relay .
+
 FROM base AS production
 
 ARG GIM_HUB_RELEASE
@@ -51,6 +60,7 @@ ENV GIM_HUB_RELEASE=${GIM_HUB_RELEASE}
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/octane.sh /usr/local/bin/octane.sh
 COPY docker/supervisord.conf /etc/supervisor/supervisord.conf
+COPY --from=live /live-relay /usr/local/bin/live-relay
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/octane.sh
 
 COPY . /app
@@ -68,7 +78,7 @@ RUN chown -R www-data:www-data storage bootstrap/cache \
 
 RUN rm -rf .git*
 
-EXPOSE 8000
+EXPOSE 8000 8090
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -f http://localhost:8000/up || exit 1

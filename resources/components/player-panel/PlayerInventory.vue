@@ -18,6 +18,7 @@
 
   const props = defineProps({
     member: { type: String, required: true },
+    liveInventory: { type: Map, default: undefined },
   });
 
   const groupStore = useGroupStore();
@@ -31,7 +32,7 @@
 
   const slots = computed(function getInventorySlots() {
     return Array.from({ length: 28 }, function buildSlot(_value, index) {
-      const item = inventory.value?.get(index);
+      const item = (props.liveInventory ?? inventory.value)?.get(index);
       const itemData = item ? gameDataStore.gameData.items?.get(item.itemID) : undefined;
 
       if (!item || !itemData) {

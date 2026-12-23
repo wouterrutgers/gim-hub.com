@@ -221,6 +221,9 @@ importers:
       stylelint-config-standard:
         specifier: ^41.1.0
         version: 41.1.0(stylelint@18.2.0)
+      three:
+        specifier: ^0.188.0
+        version: 0.188.0
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@8.4.4000
         version: '@voidzero-dev/vite-plus-core@8.4.4000'
@@ -1717,6 +1720,9 @@ packages:
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     hasBin: true
 
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
+
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
     engines: {node: '>=20.0.0'}
@@ -3206,6 +3212,8 @@ snapshots:
       postcss-value-parser: 4.2.0
       tinyglobby: 0.2.17
       write-file-atomic: 8.0.0
+
+  three@0.188.0: {}
 
   tinybench@6.2.5: {}
 

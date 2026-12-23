@@ -2,6 +2,7 @@ import { fetchGameData } from "./game-data";
 import { fetchActivity, fetchPlayerActivity } from "./requests/activity";
 import { fetchGroupCollectionLogs } from "./requests/collection-log";
 import { fetchGroupData } from "./requests/group-data";
+import { requestLiveTicket } from "./requests/live";
 import { fetchMemberHiscores } from "./requests/hiscores";
 import {
   addGroupMember,
@@ -42,6 +43,10 @@ export default class LiveClient {
 
   fetchGroupData(fromTime) {
     return fetchGroupData({ baseURL: this.baseURL, credentials: this.credentials, fromTime });
+  }
+
+  requestLiveTicket(member, signal) {
+    return requestLiveTicket({ baseURL: this.baseURL, credentials: this.credentials, member, signal });
   }
 
   fetchStorageLog(options) {

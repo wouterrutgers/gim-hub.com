@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\LiveView;
 use App\Domain\MemberPlugin;
 use App\Domain\MemberUpdates;
 use App\Domain\MemberUpdateValidation;
@@ -173,20 +174,24 @@ class GroupMemberController extends Controller
         $validated = MemberUpdateValidation::validate(request()->all());
         $groupId = request()->attributes->get('group')->id;
 
-        return DB::transaction(function () use ($groupId, $validated): JsonResponse {
+        $member = DB::transaction(function () use ($groupId, $validated): ?Member {
             $member = Member::where('group_id', '=', $groupId)
                 ->where('name', '=', $validated['name'])
                 ->lockForUpdate()
                 ->first();
 
-            if (is_null($member)) {
-                return response()->json(['error' => 'Player is not a member of this group'], 401);
+            if ($member) {
+                MemberUpdates::apply($member, $validated);
             }
 
-            MemberUpdates::apply($member, $validated);
-
-            return response()->json(null);
+            return $member;
         });
+
+        if (is_null($member)) {
+            return response()->json(['error' => 'Player is not a member of this group'], 401);
+        }
+
+        return response()->json(LiveView::check($member));
     }
 
     public function reorderGroupMembers(Request $request): JsonResponse
@@ -232,7 +237,9 @@ class GroupMemberController extends Controller
             ->orderBy('name')
             ->get();
 
-        return response()->json($members->map(function (Member $member) use ($fromTime): array {
+        $available = LiveView::available($members);
+
+        return response()->json($members->map(function (Member $member) use ($fromTime, $available): array {
             $properties = $member->properties->keyBy('key');
             $lastUpdated = $properties->max('updated_at');
 
@@ -240,6 +247,7 @@ class GroupMemberController extends Controller
                 'id' => $member->id,
                 'name' => $member->name,
                 'plugin_status' => MemberPlugin::status($member, cache('plugin.latest_version')),
+                'live_available' => in_array($member->id, $available),
                 'color_hue_degrees' => $member->color_hue_degrees,
                 'last_updated' => is_null($lastUpdated) ? null : Carbon::make($lastUpdated)->toIso8601ZuluString(),
                 'last_online_at' => is_null($member->last_online_at) ? null : Carbon::make($member->last_online_at)->toIso8601ZuluString(),

@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'live' => [
+        'url' => env('LIVE_WS_URL'),
+    ],
+
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],

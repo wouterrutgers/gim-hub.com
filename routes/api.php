@@ -5,6 +5,7 @@ use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupMemberController;
 use App\Http\Controllers\GroupStorageLogController;
 use App\Http\Controllers\GroupWantedItemController;
+use App\Http\Controllers\LiveController;
 use App\Http\Controllers\MemberActivityVisitController;
 use App\Http\Controllers\MemberPreferencesController;
 use App\Http\Controllers\UnauthedController;
@@ -18,6 +19,8 @@ Route::get('/changelog', [UnauthedController::class, 'getChangelog']);
 Route::post('/create-group', [GroupController::class, 'createGroup']);
 
 Route::middleware(AuthenticateGroup::class)->prefix('group/{group}')->group(function () {
+    Route::post('/live/check', [LiveController::class, 'check']);
+    Route::post('/live/{member}/watch', [LiveController::class, 'watch'])->whereNumber('member');
     Route::post('/members/{member}/activity-visit', [MemberActivityVisitController::class, 'store'])->whereNumber('member');
     Route::patch('/members/{member}/activity-visit', [MemberActivityVisitController::class, 'update'])->whereNumber('member');
     Route::get('/members/{member}/preferences', [MemberPreferencesController::class, 'show'])->whereNumber('member');

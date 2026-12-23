@@ -69,6 +69,17 @@
   color: var(--orange);
 }
 
+.player-stats-watch {
+  margin-left: auto;
+  padding: 3px 4px;
+  color: var(--link);
+  font: bold 12px var(--font-body);
+}
+
+.player-stats-watch:hover {
+  text-decoration: underline;
+}
+
 .player-stats-hitpoints {
   margin-top: 5px;
 }

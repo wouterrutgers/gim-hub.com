@@ -45,6 +45,7 @@ const SITE_PATHS = (() => {
       itemImages: path.resolve(assets, "item-icons"),
       mapImages: path.resolve(assets, "map-tiles"),
       mapLabels: path.resolve(assets, "map-misc"),
+      liveTextures: path.resolve(assets, "live-textures"),
     },
   };
 })();
@@ -519,6 +520,12 @@ async function dumpBossIcons() {
 }
 
 (async () => {
+  await images.prepareLiveTextures(SITE_PATHS.DIRS.liveTextures);
+
+  if (process.argv.includes("--live-textures")) {
+    return;
+  }
+
   try {
     await dumpItemData();
     const { allIncludedItemIds, wantedData } = await buildItemDataJson();

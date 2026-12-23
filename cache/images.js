@@ -51,4 +51,62 @@ async function generateMapTiles(directory) {
   await fs.promises.rm(rawDirectory, { recursive: true });
 }
 
-module.exports = { convertPngImages, generateMapTiles };
+async function prepareLiveTextures(directory) {
+  const source = path.resolve("./live-textures");
+  fs.mkdirSync(directory, { recursive: true });
+
+  if (fs.existsSync(source)) {
+    for (const file of fs.readdirSync(source).filter((name) => /^\d+\.png$/.test(name))) {
+      fs.copyFileSync(path.join(source, file), path.join(directory, file));
+    }
+  }
+
+  for (const id of [8, 60]) {
+    const target = path.join(directory, `${id}.png`);
+
+    if (!fs.existsSync(target)) {
+      await generateFoliage(target, id === 60);
+    }
+  }
+
+  console.info(
+    "Live textures:",
+    fs
+      .readdirSync(directory)
+      .filter((name) => /^\d+\.png$/.test(name))
+      .join(", "),
+  );
+}
+
+async function generateFoliage(target, canopy) {
+  let seed = canopy ? 83 : 117;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  // The canopy tiles in both directions. Side leaves trail off at the bottom.
+  const leaves = [];
+  for (let i = 0; i < 145; i++) {
+    const x = random() * 128;
+    const y = random() * (canopy ? 128 : 114);
+    const shade = 32 + random() * 58;
+    const angle = random() * 180;
+    for (let j = 0; j < 19; j++) {
+      const px = Math.floor(x + (random() - 0.5) * 21);
+      const py = Math.floor(y + (random() - 0.5) * 24);
+      const light = Math.floor(shade + random() * 76);
+      const fill = `rgb(${Math.round(light * 0.84)},${light},${Math.round(light * 0.38)})`;
+      leaves.push(
+        `<path fill="${fill}" transform="translate(${px} ${py}) rotate(${Math.floor(angle + random() * 60)})" d="M0 -5 Q4 0 0 5 Q-4 0 0 -5"/>`,
+      );
+    }
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><defs><g id="leaves">${leaves.join("")}</g></defs>
+    ${(canopy ? [-128, 0, 128] : [0]).flatMap((y) => [-128, 0, 128].map((x) => `<use href="#leaves" x="${x}" y="${y}"/>`)).join("")}
+  </svg>`;
+  await sharp(Buffer.from(svg)).png().toFile(target);
+}
+
+module.exports = { convertPngImages, generateMapTiles, prepareLiveTextures };

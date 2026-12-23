@@ -9,6 +9,9 @@
   } from "../../stores/group";
   import { serializeTooltip } from "../tooltip/tooltip-data";
   import PlayerIcon from "../player-icon/PlayerIcon.vue";
+  import LiveView from "../live/LiveView.vue";
+  import Modal from "../modal/Modal.vue";
+  import { useModal } from "../modal/use-modal";
   import XpDropper from "../xp-dropper/XpDropper.vue";
   import StatBar from "./StatBar.vue";
   import "./player-stats.css";
@@ -34,6 +37,10 @@
   });
 
   const groupStore = useGroupStore();
+  const { open, openModal, closeModal, componentProps } = useModal();
+  const player = computed(function getPlayer() {
+    return groupStore.memberStates.get(props.member);
+  });
   const currentTimeMilliseconds = ref(Date.now());
   let currentTimeInterval;
 
@@ -70,7 +77,10 @@
     );
   });
   const online = computed(function isOnline() {
-    return currentTimeMilliseconds.value - (lastOnlineAt.value ?? new Date(0)).getTime() < INACTIVE_TIMER_MS;
+    return (
+      player.value?.liveAvailable ||
+      currentTimeMilliseconds.value - (lastOnlineAt.value ?? new Date(0)).getTime() < INACTIVE_TIMER_MS
+    );
   });
   const recentInteraction = computed(function getRecentInteraction() {
     if (
@@ -118,6 +128,7 @@
 </script>
 
 <template>
+  <Modal :open="open" :component="LiveView" :component-props="componentProps" @close="closeModal" />
   <div :class="['player-stats', { 'player-stats-inactive': !online }]">
     <XpDropper :xp-drops="experienceDrops" />
     <div class="player-stats-header">
@@ -142,6 +153,16 @@
       <template v-if="online && playerStats.world !== undefined">
         <span class="player-stats-world">W{{ playerStats.world }}</span>
       </template>
+      <button
+        v-if="player?.liveAvailable"
+        class="player-stats-watch"
+        type="button"
+        aria-haspopup="dialog"
+        :aria-label="`Watch ${props.member} live`"
+        @click="openModal({ member: props.member, memberId: player.id })"
+      >
+        Watch live
+      </button>
     </div>
 
     <div

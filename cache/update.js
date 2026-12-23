@@ -2,6 +2,7 @@ const childProcess = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const images = require("./images");
+const { prepareLiveAssets } = require("./live-assets");
 const fetchWiki = require("./wiki");
 const { buildMapLabels } = require("./map-labels");
 const { buildWantedItems } = require("./wanted-items");
@@ -521,6 +522,12 @@ async function dumpBossIcons() {
 }
 
 (async () => {
+  prepareLiveAssets();
+
+  if (process.argv.includes("--live-assets")) {
+    return;
+  }
+
   try {
     await execRuneliteGradleApplication({
       buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,

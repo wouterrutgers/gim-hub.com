@@ -1,5 +1,7 @@
 import { layerCount, takeTextures, textureLayer } from "./live-textures";
+import { createLiveState, ResyncRequired } from "./live-state";
 
+const expand = createLiveState();
 const maxDecodedSize = 32 * 1024 * 1024;
 const brightnessTable = new Uint8Array(256);
 const linear = Float32Array.from({ length: 256 }, (_, value) => {
@@ -141,8 +143,9 @@ function prepare(meshes, transfers, scenery = false) {
 
 self.onmessage = async function readFrame({ data }) {
   try {
-    const { camera, hud, actors, terrain, reset, brightness = 0.8 } = await decode(data);
-    const snapshot = reset || new Uint8Array(data)[0] === 1;
+    const raw = await decode(data);
+    const snapshot = raw.reset || new Uint8Array(data)[0] === 1;
+    const { camera, hud, actors, terrain, duration, brightness = 0.8 } = await expand(raw, snapshot);
 
     if (snapshot) {
       check(Number.isFinite(brightness) && brightness > 0);
@@ -162,22 +165,24 @@ self.onmessage = async function readFrame({ data }) {
     const transfers = [];
     const frame = {
       camera,
+      duration,
       layerCount,
       brightness: snapshot ? brightness : undefined,
       reset: snapshot,
       terrain: terrain && prepare(terrain, transfers, true),
       hud,
-      actors: actors.map(({ id, x, y, z, hits, member, mesh }) => {
+      actors: actors.map(({ id, x, y, z, yaw, hits, member, mesh }) => {
         check(typeof id === "string" && numbers([x, y, z], 3));
+        check(raw.version !== 2 || Number.isFinite(yaw));
         check(!hits || numbers(hits, hits.length));
         check(member == null || Number.isInteger(member));
 
-        return { id, x, y, z, hits, member, mesh: mesh && prepare([mesh], transfers, id.startsWith("scenery:")) };
+        return { id, x, y, z, yaw, hits, member, mesh: mesh && prepare([mesh], transfers, id.startsWith("scenery:")) };
       }),
     };
     frame.textures = await takeTextures(transfers);
     self.postMessage(frame, transfers);
-  } catch {
-    self.postMessage(null);
+  } catch (error) {
+    self.postMessage(error instanceof ResyncRequired ? { resync: true } : null);
   }
 };

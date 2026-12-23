@@ -101,6 +101,12 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
         return;
       }
 
+      if (data?.resync) {
+        stop("reconnecting");
+
+        return;
+      }
+
       if (!data || (!playing && !data.reset)) {
         fail();
 

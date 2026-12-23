@@ -204,9 +204,16 @@ export function createLiveScene(canvas, onLabels, layerCount) {
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     const labels = [];
 
-    for (const { mesh, from, to, member, hits } of actors.values()) {
+    for (const { mesh, from, to, yaw, previousYaw, member, hits } of actors.values()) {
       const position = new Vector3().lerpVectors(from, to, progress);
-      mesh?.position.subVectors(position, to);
+
+      if (mesh && yaw !== undefined) {
+        mesh.position.copy(position);
+        const turn = MathUtils.euclideanModulo(yaw - previousYaw + 1024, 2048) - 1024;
+        mesh.rotation.z = (-(previousYaw + turn * progress) * Math.PI) / 1024;
+      } else {
+        mesh?.position.subVectors(position, to);
+      }
 
       if (member || hits?.length) {
         position.z -= 240;
@@ -260,7 +267,7 @@ export function createLiveScene(canvas, onLabels, layerCount) {
       }
     }
 
-    for (const { id, member, hits, mesh, x, y, z } of frame.actors) {
+    for (const { id, member, hits, mesh, x, y, z, yaw } of frame.actors) {
       const old = actors.get(id);
 
       if (mesh) {
@@ -268,13 +275,21 @@ export function createLiveScene(canvas, onLabels, layerCount) {
       }
 
       const to = new Vector3(x, y, z);
-      actors.set(id, { from: old?.to ?? to, to, member, hits, mesh: mesh ? addMesh(mesh) : old?.mesh });
+      actors.set(id, {
+        from: old?.to ?? to,
+        to,
+        yaw,
+        previousYaw: old?.yaw ?? yaw,
+        member,
+        hits,
+        mesh: mesh ? addMesh(mesh) : old?.mesh,
+      });
     }
 
     previous = current ?? frame.camera;
     current = frame.camera;
     const now = performance.now();
-    duration = start ? MathUtils.clamp(now - start, 16, 100) : 1;
+    duration = start ? MathUtils.clamp(frame.duration ?? now - start, 16, 100) : 1;
     start = now;
     cancelAnimationFrame(animation);
     draw();

@@ -101,6 +101,7 @@ function prepareRunelite(buildScriptPath) {
   if (buildScriptPath === RUNELITE_PATHS.BUILD_SCRIPTS.cache) {
     for (const name of [
       "Cache",
+      "TextureDumper",
       "MapImageDumper",
       "MapTiles",
       "MapLabelDumper",
@@ -520,13 +521,14 @@ async function dumpBossIcons() {
 }
 
 (async () => {
-  await images.prepareLiveTextures(SITE_PATHS.DIRS.liveTextures);
-
-  if (process.argv.includes("--live-textures")) {
-    return;
-  }
-
   try {
+    await execRuneliteGradleApplication({
+      buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
+      mainClass: "net.runelite.cache.TextureDumper",
+      runArgs: `${osrsCacheDirectory} ${path.resolve("./live-textures")}`,
+    });
+    await images.prepareLiveTextures(SITE_PATHS.DIRS.liveTextures);
+
     await dumpItemData();
     const { allIncludedItemIds, wantedData } = await buildItemDataJson();
     await dumpQuestMapping();

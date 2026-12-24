@@ -117,6 +117,16 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
+        'live' => [
+            'url' => preg_replace('#^rediss://#', 'tls://', (string) env('LIVE_REDIS_URL')),
+            'port' => 6379,
+            'prefix' => '',
+            'options' => ['persistent' => false],
+            'timeout' => 0.3,
+            'read_timeout' => 0.3,
+            'max_retries' => 0,
+        ],
+
         'cache' => [
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),

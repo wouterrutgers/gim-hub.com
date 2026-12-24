@@ -2,6 +2,7 @@ const childProcess = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const images = require("./images");
+const { prepareLiveBundles } = require("./live-bundles");
 const fetchWiki = require("./wiki");
 const { buildMapLabels } = require("./map-labels");
 const { buildWantedItems } = require("./wanted-items");
@@ -100,6 +101,10 @@ function prepareRunelite(buildScriptPath) {
   if (buildScriptPath === RUNELITE_PATHS.BUILD_SCRIPTS.cache) {
     for (const name of [
       "Cache",
+      "TextureDumper",
+      "LiveAssetDumper",
+      "LiveDefinitionDumper",
+      "LiveTerrainDumper",
       "MapImageDumper",
       "MapTiles",
       "MapLabelDumper",
@@ -520,13 +525,32 @@ async function dumpBossIcons() {
 
 (async () => {
   try {
+    const xteasLocation = await convertXteasToRuneliteFormat();
+    if (process.argv[2] === "--live-assets") {
+      const workspace = process.argv[3];
+      const textures = path.join(workspace, "live-textures");
+      const source = path.join(workspace, "live-assets");
+      await execRuneliteGradleApplication({
+        buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
+        mainClass: "net.runelite.cache.TextureDumper",
+        runArgs: `${osrsCacheDirectory} ${textures}`,
+      });
+      await execRuneliteGradleApplication({
+        buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
+        mainClass: "net.runelite.cache.LiveAssetDumper",
+        runArgs: `${osrsCacheDirectory} ${source} ${xteasLocation} ${path.resolve("./cache/metadata.json")} ${textures}`,
+      });
+      const manifest = JSON.parse(fs.readFileSync(path.join(source, "manifest.json"), "utf8"));
+      prepareLiveBundles(source, path.join(workspace, "live-packs"), manifest);
+      return;
+    }
+
     await dumpItemData();
     const { allIncludedItemIds, wantedData } = await buildItemDataJson();
     await dumpQuestMapping();
     await dumpBossIcons();
 
     await dumpItemImages(allIncludedItemIds);
-    const xteasLocation = await convertXteasToRuneliteFormat();
     const mapDump = dumpMapData(xteasLocation);
     const results = await Promise.allSettled([
       images.convertPngImages(path.resolve("./item-images")),

@@ -1,4 +1,5 @@
-import { defineConfig, lazyPlugins } from "vite-plus";
+import { defineConfig, lazyPlugins, loadEnv } from "vite-plus";
+import { spawn } from "node:child_process";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -269,6 +270,49 @@ function assetsPlugin(allManifestKeys) {
     },
   };
 }
+function liveRelayPlugin() {
+  return {
+    name: "liveRelay",
+    configureServer({ config, httpServer }) {
+      const { LIVE_REDIS_URL, LIVE_WS_URL } = loadEnv(config.mode, config.envDir, "LIVE_");
+
+      if (!httpServer || !LIVE_REDIS_URL || !LIVE_WS_URL) {
+        return;
+      }
+
+      httpServer.once("listening", () => {
+        const relay = spawn("go", ["run", "."], {
+          cwd: path.join(config.root, "docker/live"),
+          env: { ...process.env, LIVE_REDIS_URL, LIVE_LISTEN_ADDR: "127.0.0.1:8090" },
+          detached: true,
+          stdio: "inherit",
+        });
+
+        // Stop both go run and the relay binary it launches.
+        function stop() {
+          process.off("exit", stop);
+          httpServer.off("close", stop);
+
+          if (relay.pid && relay.exitCode === null && !relay.signalCode) {
+            process.kill(-relay.pid, "SIGTERM");
+          }
+        }
+
+        process.once("exit", stop);
+        httpServer.once("close", stop);
+        relay.once("error", (error) => config.logger.error(error.message));
+        relay.once("exit", (code) => {
+          stop();
+
+          if (code) {
+            config.logger.error(`Live relay exited with code ${code}`);
+          }
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
   lint: {
     plugins: ["vue"],
@@ -331,6 +375,7 @@ export default defineConfig({
     setupFiles: ["./resources/js/tests/setup.js"],
   },
   plugins: lazyPlugins(() => [
+    liveRelayPlugin(),
     assetsPlugin(["data", "image-chunks"]),
     vue({
       template: {

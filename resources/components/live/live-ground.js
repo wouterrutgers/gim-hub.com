@@ -243,7 +243,11 @@ function livePaint({ paint, yaw = 0 }) {
     throw new Error("Invalid live floor colours");
   }
 
-  const colors = new Int32Array(64).fill(-1);
+  const colors = Array(64).fill(-1);
+
+  function validColor(color) {
+    return Number.isInteger(color) && color >= 0 && color <= 65535;
+  }
 
   for (let i = 0; i < paint.length; i += 2) {
     const start = paint[i];
@@ -255,9 +259,7 @@ function livePaint({ paint, yaw = 0 }) {
       start < 0 ||
       start >= end ||
       end > 64 ||
-      !Number.isInteger(value) ||
-      value < -1 ||
-      value > 65535
+      !(value === -1 || validColor(value) || (Array.isArray(value) && value.length === 4 && value.every(validColor)))
     ) {
       throw new Error("Invalid live floor colour run");
     }
@@ -266,7 +268,7 @@ function livePaint({ paint, yaw = 0 }) {
   }
 
   // Paint is in scene order. Look up each template tile after the instance rotation.
-  return (x, y) => {
+  function tile(x, y) {
     switch (yaw) {
       case 512:
         return colors[y * 8 + 7 - x];
@@ -277,6 +279,12 @@ function livePaint({ paint, yaw = 0 }) {
       default:
         return colors[x * 8 + y];
     }
+  }
+
+  return (x, y, corner = 0) => {
+    const value = tile(x, y);
+
+    return Array.isArray(value) ? value[(corner - (yaw >> 9)) & 3] : value;
   };
 }
 
@@ -305,11 +313,11 @@ export function nativeGround(region, plane, chunkX, chunkY, getRegion, source = 
         const b = y + (i >= 2 ? 1 : 0);
         const height = region ? corner(region, level, chunkX * 8 + a, chunkY * 8 + b, getRegion) : 0;
         corners.push({ height });
-        const neighbour = a < 8 && b < 8 ? paint(a, b) : -1;
-        shades.push(rgb(neighbour >= 0 && neighbour >> 7 === color >> 7 ? neighbour : color));
+        shades.push(rgb(paint(x, y, i)));
       }
 
-      drawTile(mesh, x, y, corners, plain, 0, shades);
+      // Keep the triangle diagonal in scene space when the template rotates.
+      drawTile(mesh, x, y, corners, plain, -(source.yaw >> 9) & 3, shades);
 
       return;
     }

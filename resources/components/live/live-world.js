@@ -127,7 +127,7 @@ async function objectMesh(scene, { id, type, part, rotation }) {
 
   const mesh = combine(models.map((model) => nativeModel(model, definition, rotation, type, materials)));
 
-  return { ...mesh, contouredGround: definition.contouredGround };
+  return { ...mesh, turns: rotation & 3, contouredGround: definition.contouredGround };
 }
 
 function terrainHeight(scene, source, getRegion) {

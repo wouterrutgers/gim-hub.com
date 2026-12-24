@@ -95,14 +95,13 @@ async function pose(sequence, index) {
   return skeleton && { sequence, frame, skeleton };
 }
 
-function transform(mesh, definition) {
-  if (!definition) {
+function transform(mesh, definition, turns = (definition?.rotation ?? 0) / 90) {
+  if (!definition && !turns) {
     return;
   }
 
-  const width = definition.widthScale ?? definition.resizeX ?? 128;
-  const height = definition.heightScale ?? definition.resizeY ?? 128;
-  const turns = (definition.rotation ?? 0) / 90;
+  const width = definition?.widthScale ?? definition?.resizeX ?? 128;
+  const height = definition?.heightScale ?? definition?.resizeY ?? 128;
 
   for (let i = 0; i < mesh.v.length; i += 3) {
     let x = Math.trunc((mesh.v[i] * width) / 128);
@@ -176,7 +175,7 @@ function pitchProjectile(mesh, pitch) {
 
 async function track(source, world) {
   const effect = source.kind === "effects";
-  const object = source.kind === "objects" ? await world.object(source) : null;
+  let object = source.kind === "objects" ? await world.object(source) : null;
 
   if (source.kind === "objects" && !object) {
     return null;
@@ -188,6 +187,15 @@ async function track(source, world) {
     id >= 0 ? loadAsset("animations", id) : null,
     source.movement >= 0 ? loadAsset("animations", source.movement) : null,
   ]);
+
+  // Scenery is cached in its placed orientation, but animation axes are local to the model.
+  const turns = action ? object?.turns : undefined;
+
+  if (turns) {
+    object = { ...object, v: object.v.slice() };
+    transform(object, null, -turns);
+  }
+
   const primary = action && timeline(action, source.frame, !!object || source.projectile);
   const secondary = movement && timeline(movement, source.movementFrame, true);
 
@@ -230,7 +238,7 @@ async function track(source, world) {
     }
 
     const mesh = posedMesh(base, actionPose, movementPose);
-    transform(mesh, base.definition);
+    transform(mesh, base.definition, turns);
 
     if (source.projectile && source.pitch) {
       pitchProjectile(mesh, source.pitch);

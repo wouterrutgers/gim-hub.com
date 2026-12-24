@@ -58,7 +58,7 @@ it("rebuilds a rotated upper floor and its scenery from one region without reviv
       actors: [],
       seq: 1,
       t: 0,
-      terrain: [{ id: 1, source: { ...source, paint: [15, 13, 16, -1], objects: [first, second] } }],
+      terrain: [{ id: 1, source: { ...source, paint: [15, [13, 27, 44, 58], 16, -1], objects: [first, second] } }],
     };
     const { terrain } = await receive(frame, true);
     expect(terrain).toHaveLength(3);
@@ -74,7 +74,7 @@ it("rebuilds a rotated upper floor and its scenery from one region without reviv
     const floor = terrain.find((mesh) => mesh.f.length === 8);
     expect(floor.v).toEqual([128, 1024, -300, 128, 896, -300, 256, 896, -300, 256, 1024, -300]);
     expect(floor.f).toHaveLength(8);
-    expect(floor.f[3]).toBe(rgb(13));
+    expect(floor.f).toEqual([3, 0, 2, [rgb(44), rgb(58), rgb(27)], 1, 2, 0, [rgb(13), rgb(27), rgb(58)]]);
 
     const update = await receive(
       { ...frame, seq: 2, t: 50, terrain: [{ id: 1, source: { ...source, objects: [second] } }] },

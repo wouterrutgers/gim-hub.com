@@ -17,6 +17,7 @@ import net.runelite.cache.definitions.UnderlayDefinition;
 import net.runelite.cache.definitions.loaders.LocationsLoader;
 import net.runelite.cache.definitions.loaders.MapLoader;
 import net.runelite.cache.fs.Archive;
+import net.runelite.cache.fs.ArchiveFiles;
 import net.runelite.cache.fs.Index;
 import net.runelite.cache.fs.Storage;
 import net.runelite.cache.region.Location;
@@ -40,21 +41,24 @@ final class LiveTerrainDumper {
     for (int x = 255; x >= 0; x--) {
       Region[] column = new Region[257];
       for (int y = 255; y >= 0; y--) {
-        Archive map = maps.findArchiveByName("m" + x + "_" + y);
-        Archive land = maps.findArchiveByName("l" + x + "_" + y);
+        int id = (x << 8) | y;
+        // Newer caches put terrain and locations together in a numbered region archive.
+        Archive map = maps.isNamed() ? maps.findArchiveByName("m" + x + "_" + y) : maps.getArchive(id);
+        Archive land = maps.isNamed() ? maps.findArchiveByName("l" + x + "_" + y) : map;
         if (map == null && land == null) {
           continue;
         }
 
-        int id = (x << 8) | y;
-        dumpPlacements(output, land, keys.getKey(id), id);
+        ArchiveFiles files = maps.isNamed() ? null : map.getFiles(storage.loadArchive(map));
+        dumpPlacements(output, land, files, keys.getKey(id), id);
         if (map == null) {
           missingTerrain(output, id, "Missing map archive");
           continue;
         }
         MapDefinition definition;
         try {
-          definition = new MapLoader().load(x, y, map.decompress(storage.loadArchive(map)));
+          byte[] data = files == null ? map.decompress(storage.loadArchive(map)) : files.findFile(0).getContents();
+          definition = new MapLoader().load(x, y, data);
         } catch (IOException | RuntimeException e) {
           missingTerrain(output, id, "Cannot decode map archive: " + e.getClass().getSimpleName());
           continue;
@@ -79,17 +83,19 @@ final class LiveTerrainDumper {
     }
   }
 
-  private static void dumpPlacements(LiveAssetDumper output, Archive land, int[] keys, int id) throws IOException {
+  private static void dumpPlacements(LiveAssetDumper output, Archive land, ArchiveFiles files, int[] keys, int id) throws IOException {
     if (land == null) {
       output.missing("regions", id, "Missing location archive");
       return;
     }
     LocationsDefinition locations;
     try {
-      byte[] data = land.decompress(output.store.getStorage().loadArchive(land), keys);
+      byte[] data = files == null
+        ? land.decompress(output.store.getStorage().loadArchive(land), keys)
+        : files.findFile(1).getContents();
       locations = new LocationsLoader().load(id >> 8, id & 255, data);
     } catch (IOException | RuntimeException e) {
-      output.missing("regions", id, keys == null
+      output.missing("regions", id, files == null && keys == null
         ? "Cannot decode location archive without an XTEA key"
         : "Cannot decode location archive: " + e.getClass().getSimpleName());
       return;

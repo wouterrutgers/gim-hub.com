@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { playback } from "../../components/live/live-reconstruction";
 import { rgb } from "../../components/live/live-model";
+import { createWorld } from "../../components/live/live-world";
 
 vi.mock("../../components/live/live-assets", () => {
   function triangle(group, down) {
@@ -23,6 +24,7 @@ vi.mock("../../components/live/live-assets", () => {
     palettes: { 0: { base: [27], colors: [[27, 38]], secondaryBase: [-1], secondaryColors: [[]] } },
     kits: { 0: { models: [1] } },
     items: { 5: { format: "runelite-item-v1", maleModel0: 93, femaleModel0: 2 } },
+    objects: { 3: { objectModels: [2] } },
     models: { 1: triangle(1, 0), 2: triangle(0, 1) },
     skeletons: { 1: { id: 1, types: [2, 1], frameMaps: [[1], [0]] } },
     animations: {
@@ -66,4 +68,14 @@ it("renders an event NPC from its active models when its definition is missing",
   const mesh = await sample(0);
   expect(mesh.f).toHaveLength(4);
   expect(mesh.v).toHaveLength(9);
+});
+
+it("moves animated scenery along its placed axis without turning the cached model", async function rotatedObject() {
+  const world = createWorld();
+  const source = { kind: "objects", id: 3, type: 10, rotation: 1, animation: 8, frame: 0 };
+  const sample = await playback(source, world);
+  expect((await sample(0)).v.slice(3, 6)).toEqual([0, -4, 1]);
+  expect((await sample(60)).v.slice(3, 6)).toEqual([0, -6, 1]);
+  const stationary = await playback({ ...source, animation: -1 }, world);
+  expect((await stationary(0)).v.slice(3, 6)).toEqual([0, -1, 1]);
 });

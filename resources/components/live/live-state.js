@@ -9,6 +9,10 @@ function requireState(condition) {
   }
 }
 
+function withAppearance({ animation, frame, movement, movementFrame, spots }, appearance) {
+  return { ...appearance, animation, frame, movement, movementFrame, spots };
+}
+
 export function createLiveState() {
   const world = createWorld();
   const actors = new Map();
@@ -17,45 +21,36 @@ export function createLiveState() {
   let camera;
   let hud;
 
+  async function sampleActor(state, now, animationOnly) {
+    const { actor, source } = state;
+    let mesh;
+
+    try {
+      const appearance = source.overrides?.useLocalPlayer ? actors.get("self")?.source : null;
+
+      if (!state.play || state.appearance !== appearance) {
+        state.appearance = appearance;
+        const model = appearance ? withAppearance(source, appearance) : source;
+        state.play = (await playback(model, world)) ?? (() => null);
+      }
+
+      mesh = await state.play(now - state.start);
+    } catch (error) {
+      console.warn("Unable to load live actor", actor.id, error);
+      state.play = () => null;
+    }
+
+    if (mesh === state.mesh) {
+      return animationOnly ? null : actor;
+    }
+
+    state.mesh = mesh;
+
+    return { ...actor, mesh: mesh ?? null };
+  }
+
   async function sample(now, animationOnly) {
-    const rendered = await Promise.all(
-      Array.from(actors.values(), async (state) => {
-        const { actor } = state;
-        let mesh;
-
-        try {
-          const appearance = state.source.overrides?.useLocalPlayer ? actors.get("self")?.source : null;
-
-          if (!state.play || state.appearance !== appearance) {
-            state.appearance = appearance;
-            const source = appearance
-              ? {
-                  ...appearance,
-                  animation: state.source.animation,
-                  frame: state.source.frame,
-                  movement: state.source.movement,
-                  movementFrame: state.source.movementFrame,
-                  spots: state.source.spots,
-                }
-              : state.source;
-            state.play = (await playback(source, world)) ?? (() => null);
-          }
-
-          mesh = await state.play(now - state.start);
-        } catch (error) {
-          console.warn("Unable to load live actor", actor.id, error);
-          state.play = () => null;
-        }
-
-        if (mesh === state.mesh) {
-          return animationOnly ? null : actor;
-        }
-
-        state.mesh = mesh;
-
-        return { ...actor, mesh: mesh ?? null };
-      }),
-    );
+    const rendered = await Promise.all(Array.from(actors.values(), (state) => sampleActor(state, now, animationOnly)));
 
     return rendered.filter(Boolean);
   }
@@ -95,7 +90,6 @@ export function createLiveState() {
     }
 
     for (const update of updates) {
-      // Movement tuples retain the previous member, hits and appearance.
       if (Array.isArray(update)) {
         const [id, x, y, z, yaw] = update;
         const state = actors.get(id);

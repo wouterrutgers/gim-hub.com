@@ -36,7 +36,6 @@ public final class LiveAssetDumper {
   private final Map<String, Map<Long, String>> missing = new TreeMap<>();
   private final Map<String, Map<Long, String>> unsupported = new TreeMap<>();
   private final Map<String, Set<String>> dependents = new HashMap<>();
-  private final Set<String> referenced = new HashSet<>();
 
   LiveAssetDumper(Store store, Path directory, int revision) {
     this.store = store;
@@ -85,8 +84,18 @@ public final class LiveAssetDumper {
       return;
     }
     String dependency = dependencyKind + "/" + dependencyId;
-    referenced.add(dependency);
     dependents.computeIfAbsent(dependency, key -> new HashSet<>()).add(kind + "/" + id);
+  }
+
+  void requireMaterials(String kind, int id, short[] textures) {
+    if (textures == null) {
+      return;
+    }
+    for (short texture : textures) {
+      if (texture != -1) {
+        require(kind, id, "materials", Short.toUnsignedInt(texture));
+      }
+    }
   }
 
   void missing(String kind, long id, String reason) {
@@ -125,13 +134,7 @@ public final class LiveAssetDumper {
           Arrays.stream(model.vertexX).max().getAsInt(), Arrays.stream(model.vertexY).max().getAsInt(), Arrays.stream(model.vertexZ).max().getAsInt()
         }));
       }
-      if (model.faceTextures != null) {
-        for (short texture : model.faceTextures) {
-          if (texture != -1) {
-            require("models", id, "materials", Short.toUnsignedInt(texture));
-          }
-        }
-      }
+      requireMaterials("models", id, model.faceTextures);
       write("models", id, asset);
     }
     System.out.println("Exported " + available.get("models").size() + " source models.");
@@ -161,7 +164,7 @@ public final class LiveAssetDumper {
 
   private void writeManifest(JsonObject source) throws IOException {
     Set<String> invalid = new HashSet<>();
-    for (String reference : referenced) {
+    for (String reference : dependents.keySet()) {
       int separator = reference.indexOf('/');
       String kind = reference.substring(0, separator);
       long id = Long.parseLong(reference.substring(separator + 1));

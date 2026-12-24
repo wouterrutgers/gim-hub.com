@@ -68,16 +68,6 @@ final class LiveDefinitionDumper {
     }
   }
 
-  private void materials(String kind, int id, short[] replacements) {
-    if (replacements != null) {
-      for (short material : replacements) {
-        if (material != -1) {
-          output.require(kind, id, "materials", Short.toUnsignedInt(material));
-        }
-      }
-    }
-  }
-
   private void appearance() throws IOException {
     Index configs = output.store.getIndex(IndexType.CONFIGS);
     Archive objects = configs.getArchive(ConfigType.OBJECT.getId());
@@ -92,7 +82,7 @@ final class LiveDefinitionDumper {
       references("objects", id, "models", object.getObjectModels());
       references("objects", id, "objects", object.getConfigChangeDest());
       references("objects", id, "animations", object.getAnimationID());
-      materials("objects", id, object.getTextureToReplace());
+      output.requireMaterials("objects", id, object.getTextureToReplace());
     }
 
     Archive npcs = configs.getArchive(ConfigType.NPC.getId());
@@ -111,7 +101,7 @@ final class LiveDefinitionDumper {
           npc.rotateRightAnimation, npc.runAnimation, npc.runRotate180Animation, npc.runRotateLeftAnimation,
           npc.runRotateRightAnimation, npc.crawlAnimation, npc.crawlRotate180Animation,
           npc.crawlRotateLeftAnimation, npc.crawlRotateRightAnimation);
-      materials("npcs", id, npc.retextureToReplace);
+      output.requireMaterials("npcs", id, npc.retextureToReplace);
     }
 
     KitLoader kitLoader = new KitLoader();
@@ -122,7 +112,7 @@ final class LiveDefinitionDumper {
       references("kits", id, "models", kit.models);
       references("kits", id, "models", kit.chatheadModels);
       references("kits", id, "palettes", 0);
-      materials("kits", id, kit.retextureToReplace);
+      output.requireMaterials("kits", id, kit.retextureToReplace);
     }
 
     ItemLoader itemLoader = new ItemLoader();
@@ -151,7 +141,7 @@ final class LiveDefinitionDumper {
           }
         }
       }
-      materials("items", id, item.textureReplace);
+      output.requireMaterials("items", id, item.textureReplace);
     }
 
     SpotAnimLoader effectLoader = new SpotAnimLoader();
@@ -163,7 +153,7 @@ final class LiveDefinitionDumper {
       output.write("effects", id, json);
       references("effects", id, "models", effect.modelId);
       references("effects", id, "animations", effect.animationId);
-      materials("effects", id, effect.textureToReplace);
+      output.requireMaterials("effects", id, effect.textureToReplace);
     }
 
     TextureLoader textureLoader = new TextureLoader();

@@ -237,7 +237,7 @@ export function createWorld() {
     return models.get(key);
   }
 
-  async function select(entries, snapshot) {
+  function updateChunks(entries, snapshot) {
     // At most four levels of 13 by 13 local chunks can be removed or replaced at once.
     if (!Array.isArray(entries) || entries.length > 2 * 676) {
       throw new Error("Invalid live terrain delta");
@@ -270,7 +270,6 @@ export function createWorld() {
         throw new Error("Invalid live terrain");
       }
 
-      // Scenery deltas reuse the floor until the template changes or leaves view.
       const previous = chunks.get(id)?.source;
       const paint =
         source.paint ?? (previous?.id === source.id && previous.yaw === source.yaw ? previous.paint : undefined);
@@ -289,6 +288,10 @@ export function createWorld() {
       throw new Error("Too much live terrain");
     }
 
+    return active;
+  }
+
+  function loadRegions(active) {
     const loading = [];
 
     for (const id of regions.keys()) {
@@ -316,30 +319,29 @@ export function createWorld() {
       );
     }
 
-    await Promise.all(loading);
-    await Promise.all(
-      entries.map(async ({ source }) => {
-        if (!source?.floor) {
-          return;
-        }
+    return Promise.all(loading);
+  }
 
-        const scene = regions.get(source.id >> 8)?.scene;
+  async function loadFloor({ source }) {
+    if (!source?.floor) {
+      return;
+    }
 
-        if (!scene) {
-          return;
-        }
+    const scene = regions.get(source.id >> 8)?.scene;
 
-        // Positive IDs are overlays and negative IDs are underlays. Room themes
-        // can reference a material that did not occur in the template region.
-        const kind = source.floor > 0 ? "overlays" : "underlays";
-        const id = Math.abs(source.floor) - 1;
-        const floor = (scene[kind][id] ??= await loadAsset(kind, id));
+    if (!scene) {
+      return;
+    }
 
-        if (floor?.texture >= 0) {
-          scene.materials[floor.texture] ??= await loadAsset("materials", floor.texture);
-        }
-      }),
-    );
+    // Positive IDs are overlays and negative IDs are underlays. Room themes
+    // can reference a material that did not occur in the template region.
+    const kind = source.floor > 0 ? "overlays" : "underlays";
+    const id = Math.abs(source.floor) - 1;
+    const floor = (scene[kind][id] ??= await loadAsset(kind, id));
+
+    if (floor?.texture >= 0) {
+      scene.materials[floor.texture] ??= await loadAsset("materials", floor.texture);
+    }
   }
 
   function build(chunk) {
@@ -378,7 +380,10 @@ export function createWorld() {
       return;
     }
 
-    await select(entries, snapshot);
+    const active = updateChunks(entries, snapshot);
+    await loadRegions(active);
+    await Promise.all(entries.map(loadFloor));
+
     const meshes = [];
     const placements = [];
     const rank = view(camera);
@@ -401,7 +406,6 @@ export function createWorld() {
 
     placements.sort((a, b) => b.visible - a.visible || a.distance - b.distance);
 
-    // Load shared model archives in small batches and stop before allocating distant geometry.
     for (let i = 0; i < placements.length; i += 32) {
       const batch = placements.slice(i, i + 32).map((entry) => entry.object);
       const local = await Promise.all(batch.map((placement) => placement.mesh ?? object(placement)));

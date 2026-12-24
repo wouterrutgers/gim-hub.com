@@ -1,4 +1,3 @@
-// Convert packed HSL before the decoder applies the viewer's brightness.
 export function rgb(hsl) {
   const hue = (((hsl >> 10) & 63) + 0.5) / 64;
   const saturation = (((hsl >> 7) & 7) + 0.5) / 8;

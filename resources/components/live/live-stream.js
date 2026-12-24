@@ -99,6 +99,62 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
     next();
   }
 
+  function receiveDecoded({ data }) {
+    if (closed) {
+      return;
+    }
+
+    if (data?.resync) {
+      stop("reconnecting");
+
+      return;
+    }
+
+    if (data?.loadingTerrain) {
+      if (playing) {
+        // Avoid flashing the overlay for cached chunks and small scenery changes.
+        terrainTimer = setTimeout(() => {
+          loadingTerrain = true;
+          onStatus("region");
+        }, 200);
+      }
+
+      return;
+    }
+
+    if (!data || (!playing && !data.reset)) {
+      fail();
+
+      return;
+    }
+
+    try {
+      scene ??= createLiveScene(canvas, onLabels, data.layerCount);
+      scene.render(data);
+
+      if (data.animation) {
+        return;
+      }
+
+      if (data.hud) {
+        onHud(data.hud);
+      }
+
+      clearTimeout(terrainTimer);
+
+      if (!playing || loadingTerrain) {
+        loadingTerrain = false;
+        playing = true;
+        onStatus("playing");
+      }
+
+      decoding = false;
+      next();
+    } catch {
+      fail();
+    }
+  }
+
   try {
     // The worker entry must share the page origin, even when Vite serves its modules elsewhere.
     if (import.meta.env.DEV && new URL(decoderUrl, location.href).origin !== location.origin) {
@@ -117,61 +173,7 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
     };
     socket.onmessage = receive;
     socket.onclose = () => stop("reconnecting");
-    decoder.onmessage = ({ data }) => {
-      if (closed) {
-        return;
-      }
-
-      if (data?.resync) {
-        stop("reconnecting");
-
-        return;
-      }
-
-      if (data?.loadingTerrain) {
-        if (playing) {
-          // Avoid flashing the overlay for cached chunks and small scenery changes.
-          terrainTimer = setTimeout(() => {
-            loadingTerrain = true;
-            onStatus("region");
-          }, 200);
-        }
-
-        return;
-      }
-
-      if (!data || (!playing && !data.reset)) {
-        fail();
-
-        return;
-      }
-
-      try {
-        scene ??= createLiveScene(canvas, onLabels, data.layerCount);
-        scene.render(data);
-
-        if (data.animation) {
-          return;
-        }
-
-        if (data.hud) {
-          onHud(data.hud);
-        }
-
-        clearTimeout(terrainTimer);
-
-        if (!playing || loadingTerrain) {
-          loadingTerrain = false;
-          playing = true;
-          onStatus("playing");
-        }
-
-        decoding = false;
-        next();
-      } catch {
-        fail();
-      }
-    };
+    decoder.onmessage = receiveDecoded;
     canvas.addEventListener("webglcontextlost", fail);
   } catch {
     fail();

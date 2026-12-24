@@ -177,7 +177,6 @@ export async function assemble(source, sequence) {
   } else if (kind === "npcs" || kind === "effects") {
     definition = await loadAsset(kind, transformed ? source.npc : source.id);
 
-    // A seasonal NPC can use supplied models even when its definition is new.
     if (kind === "npcs" && !transformed && source.overrides) {
       definition = customize(definition ?? { format: "runelite-npc-v1" }, source.overrides);
     }

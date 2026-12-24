@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { createHash } = require("node:crypto");
+const { hash } = require("node:crypto");
 const { gzipSync } = require("node:zlib");
 const { prepareLiveRegions } = require("./live-regions");
 
@@ -14,18 +14,23 @@ function prepareLiveBundles(source, destination, manifest) {
   const textures = {};
   let count = 0;
 
-  function write(kind, id, value) {
+  function writeAsset(kind, id, extension, data) {
+    const digest = hash("sha256", data).slice(0, 16);
+    const file = `${kind}/${id}.${digest}.${extension}`;
+    fs.mkdirSync(path.join(staging, kind), { recursive: true });
+    fs.writeFileSync(path.join(staging, file), data);
+
+    return file;
+  }
+
+  function writeBundle(kind, id, value) {
     const json = typeof value === "string" ? value : JSON.stringify(value);
     const compressed = gzipSync(json);
     // Gzip's OS header differs between macOS and Linux. Use the unspecified OS value.
     compressed[9] = 255;
-    const hash = createHash("sha256").update(compressed).digest("hex").slice(0, 16);
-    const file = `${kind}/${id}.${hash}.json.gz`;
-    fs.mkdirSync(path.join(staging, kind), { recursive: true });
-    fs.writeFileSync(path.join(staging, file), compressed);
     count++;
 
-    return file;
+    return writeAsset(kind, id, "json.gz", compressed);
   }
 
   try {
@@ -34,15 +39,8 @@ function prepareLiveBundles(source, destination, manifest) {
         continue;
       }
 
-      const groups = new Map();
-      for (const id of [...ids].sort((a, b) => a - b)) {
-        const group = Math.floor(id / bundleSize);
-        if (!groups.has(group)) {
-          groups.set(group, []);
-        }
-
-        groups.get(group).push(id);
-      }
+      const sortedIds = [...ids].sort((a, b) => a - b);
+      const groups = Map.groupBy(sortedIds, (id) => Math.floor(id / bundleSize));
 
       files[kind] = {};
       for (const [group, members] of groups) {
@@ -52,20 +50,16 @@ function prepareLiveBundles(source, destination, manifest) {
 
           return `${JSON.stringify(String(id))}:${json}`;
         });
-        files[kind][group] = write(kind, group, `{${assets.join(",")}}`);
+        files[kind][group] = writeBundle(kind, group, `{${assets.join(",")}}`);
       }
     }
 
     for (const id of manifest.available.textures ?? []) {
       const image = fs.readFileSync(path.resolve(source, "../live-textures", `${id}.png`));
-      const hash = createHash("sha256").update(image).digest("hex").slice(0, 16);
-      const file = `textures/${id}.${hash}.png`;
-      fs.mkdirSync(path.join(staging, "textures"), { recursive: true });
-      fs.writeFileSync(path.join(staging, file), image);
-      textures[id] = file;
+      textures[id] = writeAsset("textures", id, "png", image);
     }
 
-    const scenes = prepareLiveRegions(source, manifest, write);
+    const scenes = prepareLiveRegions(source, manifest, writeBundle);
     fs.writeFileSync(
       path.join(staging, "manifest.json"),
       JSON.stringify({ ...manifest, bundleSize, bundleCompression: "gzip", files, scenes, textures }),

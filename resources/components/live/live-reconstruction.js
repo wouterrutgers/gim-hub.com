@@ -136,6 +136,44 @@ function attach(mesh, effect, height) {
   }
 }
 
+function posedMesh(base, action, movement) {
+  const mesh = { ...base, v: base.v.slice(), layers: base.layers?.slice() };
+  const active = action ?? movement;
+
+  if (!active) {
+    return mesh;
+  }
+
+  const apply = active.curves ? applyWeighted : applyClassic;
+  const blend = action && movement && Boolean(action.curves) === Boolean(movement.curves);
+
+  if (apply(mesh, active, blend ? movement : null)) {
+    return mesh;
+  }
+
+  mesh.v = base.v.slice();
+
+  if (blend && !apply(mesh, active)) {
+    mesh.v = base.v.slice();
+  }
+
+  return mesh;
+}
+
+function pitchProjectile(mesh, pitch) {
+  // Projectile tips face local south. Positive pitch points the tip down.
+  const angle = (-pitch * Math.PI) / 1024;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+
+  for (let i = 0; i < mesh.v.length; i += 3) {
+    const north = mesh.v[i + 1];
+    const down = mesh.v[i + 2];
+    mesh.v[i + 1] = Math.round(north * cos - down * sin);
+    mesh.v[i + 2] = Math.round(north * sin + down * cos);
+  }
+}
+
 async function track(source, world) {
   const effect = source.kind === "effects";
   const object = source.kind === "objects" ? await world.object(source) : null;
@@ -161,61 +199,41 @@ async function track(source, world) {
   let result;
 
   return async (elapsed) => {
-    const a = primary ? primary(elapsed) : -1;
-    const b = secondary ? secondary(elapsed) : -1;
+    const actionFrame = primary?.(elapsed) ?? -1;
+    const movementFrame = secondary?.(elapsed) ?? -1;
 
-    if (effect && primary && a < 0) {
+    if (effect && primary && actionFrame < 0) {
       return null;
     }
 
-    const key = a + "/" + b;
+    const key = `${actionFrame}/${movementFrame}`;
 
     if (previous === key) {
       return result;
     }
 
-    if (!currentBase || usingAction !== a >= 0) {
-      usingAction = a >= 0;
+    const hasAction = actionFrame >= 0;
+
+    if (!currentBase || usingAction !== hasAction) {
+      usingAction = hasAction;
       currentBase = object ?? appearance(source, usingAction ? action : null);
     }
 
-    const [base, first, second] = await Promise.all([currentBase, pose(action, a), pose(movement, b)]);
+    const [base, actionPose, movementPose] = await Promise.all([
+      currentBase,
+      pose(action, actionFrame),
+      pose(movement, movementFrame),
+    ]);
 
     if (!base) {
       return null;
     }
 
-    const mesh = { ...base, v: base.v.slice(), layers: base.layers?.slice() };
-    const active = first ?? second;
-
-    if (active) {
-      const apply = active.curves ? applyWeighted : applyClassic;
-
-      const blend = first && second && Boolean(first.curves) === Boolean(second.curves);
-
-      if (!apply(mesh, active, blend ? second : null)) {
-        mesh.v = base.v.slice();
-
-        if (blend && !apply(mesh, active)) {
-          mesh.v = base.v.slice();
-        }
-      }
-    }
-
+    const mesh = posedMesh(base, actionPose, movementPose);
     transform(mesh, base.definition);
 
     if (source.projectile && source.pitch) {
-      // Projectile tips face local south. Positive pitch points the tip down.
-      const angle = (-source.pitch * Math.PI) / 1024;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-
-      for (let i = 0; i < mesh.v.length; i += 3) {
-        const north = mesh.v[i + 1];
-        const down = mesh.v[i + 2];
-        mesh.v[i + 1] = Math.round(north * cos - down * sin);
-        mesh.v[i + 2] = Math.round(north * sin + down * cos);
-      }
+      pitchProjectile(mesh, source.pitch);
     }
 
     previous = key;

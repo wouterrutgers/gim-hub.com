@@ -54,33 +54,21 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	conn.SetReadLimit(512)
-	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	var auth struct{ Ticket string }
-	if conn.ReadJSON(&auth) != nil || len(auth.Ticket) != 64 {
-		conn.Close()
-		return
-	}
-	if _, err := hex.DecodeString(auth.Ticket); err != nil {
-		conn.Close()
-		return
-	}
-
-	var t ticket
-	raw, err := r.db.GetDel(req.Context(), "gimhub:live:ticket:"+auth.Ticket).Bytes()
-	if err != nil || json.Unmarshal(raw, &t) != nil || (t.Role != "publish" && t.Role != "watch") || t.Group < 1 || t.Member < 1 || t.Session == "" {
+	t := r.redeemTicket(req.Context(), conn)
+	if t == nil {
 		conn.Close()
 		return
 	}
 
 	key := fmt.Sprintf("gimhub:live:%d:%d", t.Group, t.Member)
+	id := key + ":" + t.Session
 	p := &peer{conn: conn, publisher: t.Role == "publish", out: make(chan []byte, 8)}
+	candidate := &room{
+		db: r.db, key: key, session: t.Session, viewers: make(map[*peer]bool),
+		join: make(chan *peer), packets: make(chan packet), done: make(chan struct{}),
+	}
+
 	for {
-		id := key + ":" + t.Session
-		candidate := &room{
-			db: r.db, key: key, session: t.Session, viewers: make(map[*peer]bool),
-			join: make(chan *peer), packets: make(chan packet), done: make(chan struct{}),
-		}
 		actual, loaded := r.rooms.LoadOrStore(id, candidate)
 		if !loaded {
 			go func() {
@@ -98,6 +86,28 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// The last viewer disconnected while this one was joining.
 		}
 	}
+}
+
+func (r *relay) redeemTicket(ctx context.Context, conn *websocket.Conn) *ticket {
+	conn.SetReadLimit(512)
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	var auth struct{ Ticket string }
+	if conn.ReadJSON(&auth) != nil || len(auth.Ticket) != 64 {
+		return nil
+	}
+	if _, err := hex.DecodeString(auth.Ticket); err != nil {
+		return nil
+	}
+
+	var t ticket
+	raw, err := r.db.GetDel(ctx, "gimhub:live:ticket:"+auth.Ticket).Bytes()
+	if err != nil || json.Unmarshal(raw, &t) != nil {
+		return nil
+	}
+	if (t.Role != "publish" && t.Role != "watch") || t.Group < 1 || t.Member < 1 || t.Session == "" {
+		return nil
+	}
+	return &t
 }
 
 // A room belongs to one plugin session. An old connection cannot extend

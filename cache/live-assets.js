@@ -4,7 +4,6 @@ const { prepareLiveBundles } = require("./live-bundles");
 
 const kinds = ["models", "terrain", "objects", "npcs", "kits", "items", "skeletons", "animations", "effects", "poses"];
 
-// Only stage assets explicitly verified against this client revision.
 function prepareLiveAssets() {
   const source = path.resolve(__dirname, "live-assets");
   const destination = path.resolve(__dirname, "../resources/assets/live-scenes");

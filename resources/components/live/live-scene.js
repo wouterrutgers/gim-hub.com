@@ -72,7 +72,6 @@ export function createLiveScene(canvas, onLabels, layerCount) {
         float grain = noiseAt(floor(uv / 3.)) - .5;
         float value = .14 * grain;
         if (pattern < 1.5) {
-          // Stagger the joints of adjacent courses of stone.
           vec2 brick = uv / vec2(50., 26.);
           brick.x += .5 * mod(floor(brick.y), 2.);
           vec2 edge = min(fract(brick), 1. - fract(brick)) * vec2(50., 26.);

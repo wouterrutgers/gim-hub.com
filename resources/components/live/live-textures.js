@@ -1,3 +1,5 @@
+import { textureUrl } from "./live-assets";
+
 const files = import.meta.glob("../../assets/live-textures/*.png", {
   eager: true,
   query: "?url&no-inline",
@@ -19,36 +21,54 @@ const size = 128;
 const layers = new Map();
 const pending = [];
 
-export const layerCount = Math.max(1, Math.min(256, supplied.size));
+export const layerCount = 256;
 
 // Related foliage can reuse a leaf mask with the tint from the scene.
 export function textureLayer(id) {
   const leaves = foliage.has(id) || (id >= 190 && id <= 205) || (id >= 209 && id <= 214);
-  const own = supplied.get(id);
-  const url = own ?? (leaves ? supplied.get(tiled.has(id) ? 60 : 8) : undefined);
+  const own = textureUrl(id) ?? supplied.get(id);
+  const key = own ? id : tiled.has(id) ? 60 : 8;
+  const url = own ?? (leaves ? supplied.get(key) : undefined);
 
   if (!url) {
     return 0;
   }
 
-  if (!layers.has(url)) {
+  if (!layers.has(key)) {
     if (layers.size >= layerCount) {
       return 0;
     }
 
     const slot = layers.size;
-    layers.set(url, slot + 1);
-    pending.push({ slot, url });
+    layers.set(key, slot + 1);
+    pending.push({ slot, url, key });
   }
 
-  return layers.get(url) * (own ? 1 : -1);
+  return layers.get(key) * (own ? 1 : -1);
+}
+
+async function image(url) {
+  const response = await fetch(url, { cache: "force-cache" });
+
+  if (!response.ok) {
+    throw new Error("Unable to load live texture " + url);
+  }
+
+  return createImageBitmap(await response.blob());
 }
 
 export function takeTextures(transfers) {
   return Promise.all(
-    pending.splice(0).map(async ({ slot, url }) => {
-      const response = await fetch(url);
-      const bitmap = await createImageBitmap(await response.blob());
+    pending.splice(0).map(async ({ slot, url, key }) => {
+      const bitmap = await image(url).catch((error) => {
+        const local = supplied.get(key);
+
+        if (!local || local === url) {
+          throw error;
+        }
+
+        return image(local);
+      });
       const context = new OffscreenCanvas(size, size).getContext("2d");
       context.drawImage(bitmap, 0, 0, size, size);
       bitmap.close();

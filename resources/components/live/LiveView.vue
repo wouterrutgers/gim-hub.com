@@ -20,6 +20,7 @@
   const dialog = ref();
   const canvas = ref();
   const status = ref("waiting");
+  const live = computed(() => status.value === "playing" || status.value === "region");
   const hud = shallowRef();
   const labels = shallowRef([]);
   const fullscreenEnabled = document.fullscreenEnabled;
@@ -30,6 +31,7 @@
   const messages = {
     waiting: "Starting live view…",
     loading: "Loading game world…",
+    region: "Loading new area…",
     reconnecting: "Reconnecting…",
     ended: "Live viewing has ended.",
     error: "Could not start live view.",
@@ -158,7 +160,7 @@
   >
     <header>
       <h2 id="live-title">Watching {{ props.member }}</h2>
-      <span v-if="status === 'playing'" class="live-badge">Live</span>
+      <span v-if="live" class="live-badge">Live</span>
       <button v-if="fullscreenEnabled" type="button" class="live-action" @click="toggleFullscreen">
         {{ fullscreen ? "Exit fullscreen" : "Fullscreen" }}
       </button>
@@ -173,7 +175,12 @@
     <div class="live-content">
       <div class="live-scene">
         <canvas ref="canvas" :aria-label="`${props.member} playing Old School RuneScape`" />
-        <div v-if="status !== 'playing'" class="live-message" role="status">
+        <div
+          v-if="status !== 'playing'"
+          class="live-message"
+          :class="{ 'live-region': status === 'region' }"
+          role="status"
+        >
           <LoadingScreen v-if="status !== 'error' && status !== 'ended'" />
           {{ messages[status] }}
           <button v-if="status === 'error'" type="button" class="live-action" @click="start">Try again</button>
@@ -190,7 +197,7 @@
           </div>
         </template>
       </div>
-      <aside v-if="status === 'playing' && hud" class="live-hud">
+      <aside v-if="live && hud" class="live-hud">
         <div class="live-stat">
           <StatBar color="#157145" bg-color="#073823" :ratio="hud.health[0] / hud.health[1]" />
           <span>Hitpoints</span><span>{{ hud.health[0] }} / {{ hud.health[1] }}</span>

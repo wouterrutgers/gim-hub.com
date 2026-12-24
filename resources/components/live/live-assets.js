@@ -1,52 +1,89 @@
-const files = import.meta.glob("../../assets/live-scenes/*/*/*.json", {
-  eager: true,
-  query: "?url&no-inline",
-  import: "default",
-});
-const revisions = new Set(Object.keys(files).map((path) => Number(path.split("/").at(-3))));
-export const supportedRevision = revisions.size === 1 ? [...revisions][0] : null;
-const loaded = new Map();
+import reference from "../../assets/data/live-scenes.json";
 
-async function fetchAsset(url) {
-  const response = await fetch(url, { mode: "same-origin", cache: "force-cache" });
+let manifest;
+let textures;
+const archives = new Map();
+const pending = new Map();
+const modelArchives = new Map();
 
-  if (response.status === 404) {
-    return null;
-  }
+async function readManifest() {
+  const digest = btoa(String.fromCharCode(...reference.hash.match(/../g).map((pair) => parseInt(pair, 16))));
+  const response = await fetch(reference.manifest, { integrity: "sha256-" + digest });
 
   if (!response.ok) {
-    throw new Error(`Unable to load live asset: ${url}`);
+    throw new Error("Unable to load the live scene manifest");
   }
 
-  return response.json();
+  // The full inventory is several megabytes. Retain only the lookup tables.
+  const { scenes, files, textures: images, bundleSize } = await response.json();
+  textures = images;
+
+  return { scenes, files, bundleSize };
 }
 
-export async function loadAsset(kind, id, revision) {
-  if (supportedRevision === null || revision !== supportedRevision || !Number.isSafeInteger(id) || id < 0) {
+function index() {
+  return (manifest ??= readManifest());
+}
+
+export function textureUrl(id) {
+  return textures?.[id] && new URL(textures[id], reference.manifest).href;
+}
+
+async function unpack(path) {
+  const response = await fetch(new URL(path, reference.manifest), { cache: "force-cache" });
+
+  if (!response.ok) {
+    throw new Error("Unable to load live asset " + path);
+  }
+
+  return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+}
+
+export async function loadRegion(id) {
+  const path = (await index()).scenes[id];
+
+  return path ? unpack(path) : null;
+}
+
+export async function loadAsset(kind, id) {
+  if (!Number.isSafeInteger(id) || id < 0) {
     return null;
   }
 
-  const url = files[`../../assets/live-scenes/${revision}/${kind}/${id}.json`];
+  const { files, bundleSize } = await index();
+  const path = files[kind]?.[Math.floor(id / bundleSize)];
 
-  if (!url) {
+  if (!path) {
     return null;
   }
 
-  if (!loaded.has(url)) {
-    // Keep only recent decoded assets during long streams. Older files remain in the browser cache.
-    if (loaded.size >= 512) {
-      loaded.delete(loaded.keys().next().value);
-    }
+  // Large model bundles must not evict the small, frequently reused animation tables.
+  const cache = kind === "models" ? modelArchives : archives;
 
-    loaded.set(
-      url,
-      fetchAsset(url).catch((error) => {
-        loaded.delete(url);
+  if (cache.has(path)) {
+    const group = cache.get(path);
+    cache.delete(path);
+    cache.set(path, group);
 
-        throw error;
-      }),
+    return group[id] ?? null;
+  }
+
+  if (!pending.has(path)) {
+    pending.set(
+      path,
+      unpack(path)
+        .then((group) => {
+          if (cache.size >= (kind === "models" ? 2 : 32)) {
+            cache.delete(cache.keys().next().value);
+          }
+
+          cache.set(path, group);
+
+          return group;
+        })
+        .finally(() => pending.delete(path)),
     );
   }
 
-  return loaded.get(url);
+  return (await pending.get(path))[id] ?? null;
 }

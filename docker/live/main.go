@@ -39,7 +39,11 @@ func main() {
 	r := &relay{db: redis.NewClient(options)}
 	mux := http.NewServeMux()
 	mux.Handle("GET /live", r)
-	server := http.Server{Addr: ":8090", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	addr := os.Getenv("LIVE_LISTEN_ADDR")
+	if addr == "" {
+		addr = ":8090"
+	}
+	server := http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }
 

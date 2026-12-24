@@ -1,5 +1,5 @@
-import { supportedRevision } from "./live-assets";
-import { reconstruct } from "./live-reconstruction";
+import { createWorld } from "./live-world";
+import { playback } from "./live-reconstruction";
 
 export class ResyncRequired extends Error {}
 
@@ -9,133 +9,67 @@ function requireState(condition) {
   }
 }
 
-function sameArray(first, second) {
-  if (first === second) {
-    return true;
-  }
-
-  return (
-    Array.isArray(first) &&
-    Array.isArray(second) &&
-    first.length === second.length &&
-    first.every((value, i) => value === second[i] || (Array.isArray(value) && sameArray(value, second[i])))
-  );
-}
-
-function place(local, source) {
-  requireState([source.x, source.y, source.z, source.yaw].every(Number.isFinite));
-  const angle = (source.yaw * Math.PI) / 1024;
-  const sin = Math.sin(angle);
-  const cos = Math.cos(angle);
-  const v = new Array(local.v.length);
-
-  for (let i = 0; i < v.length; i += 3) {
-    const x = local.v[i];
-    const y = local.v[i + 1];
-    v[i] = source.x + Math.round(x * cos + y * sin);
-    v[i + 1] = source.y + Math.round(y * cos - x * sin);
-    v[i + 2] = source.z + local.v[i + 2];
-  }
-
-  return { ...local, v };
-}
-
-// Keep the stream authoritative until the pack reproduces the captured mesh.
-async function resolveMesh(mesh, source, revision, scenery) {
-  if (!mesh || !source || supportedRevision === null || revision !== supportedRevision) {
-    return mesh;
-  }
-
-  try {
-    const local = await reconstruct(source, revision);
-
-    if (!local || !sameArray(local.f, mesh.f) || !sameArray(local.layers ?? [], mesh.layers ?? [])) {
-      return mesh;
-    }
-
-    if (!scenery) {
-      return sameArray(local.v, mesh.v) ? local : mesh;
-    }
-
-    const { v } = place(local, source);
-
-    return sameArray(v, mesh.v) ? { ...local, v } : mesh;
-  } catch (error) {
-    console.error("Unable to reconstruct live object", error);
-
-    return mesh;
-  }
-}
-
 export function createLiveState() {
+  const world = createWorld();
+  const actors = new Map();
   let seq;
-  let revision;
   let time;
   let camera;
-  let terrain = new Map();
-  const actors = new Map();
-  const poses = new Map();
+  let hud;
 
-  async function updateTerrain(entries) {
-    const next = new Map();
-    const shapes = new Map();
-    let coordinates = 0;
-    let faces = 0;
-    const meshes = await Promise.all(
-      entries.map(async (entry) => {
-        const id = typeof entry === "number" ? entry : entry.id;
-        requireState(Number.isSafeInteger(id) && !next.has(id));
-        let mesh = typeof entry === "number" ? terrain.get(id) : entry;
-        requireState(mesh);
-        let shape = mesh.shape;
+  async function sample(now, animationOnly) {
+    const rendered = await Promise.all(
+      Array.from(actors.values(), async (state) => {
+        const { actor } = state;
+        let mesh;
 
-        if (typeof shape === "number") {
-          shape = shapes.get(shape);
-          requireState(shape);
-        } else if (shape) {
-          shapes.set(id, shape);
+        try {
+          const appearance = state.source.overrides?.useLocalPlayer ? actors.get("self")?.source : null;
+
+          if (!state.play || state.appearance !== appearance) {
+            state.appearance = appearance;
+            const source = appearance
+              ? {
+                  ...appearance,
+                  animation: state.source.animation,
+                  frame: state.source.frame,
+                  movement: state.source.movement,
+                  movementFrame: state.source.movementFrame,
+                  spots: state.source.spots,
+                }
+              : state.source;
+            state.play = (await playback(source, world)) ?? (() => null);
+          }
+
+          mesh = await state.play(now - state.start);
+        } catch (error) {
+          console.warn("Unable to load live actor", actor.id, error);
+          state.play = () => null;
         }
 
-        // Check the expanded size before allocating rotated vertex arrays for repeated placements.
-        coordinates += (shape ?? mesh).v.length;
-        faces += (shape ?? mesh).f.length;
-        requireState(coordinates <= 3 * 524288 && faces <= 4 * 131072);
-        next.set(id, mesh);
-
-        if (shape) {
-          const local = await resolveMesh(shape, mesh.source, revision, false);
-          mesh = place(local, mesh.source);
-        } else if (typeof entry !== "number") {
-          mesh = await resolveMesh(mesh, mesh.source, revision, true);
+        if (mesh === state.mesh) {
+          return animationOnly ? null : actor;
         }
 
-        const placed = mesh.id === id ? mesh : { ...mesh, id };
-        next.set(id, placed);
+        state.mesh = mesh;
 
-        return placed;
+        return { ...actor, mesh: mesh ?? null };
       }),
     );
-    terrain = next;
 
-    return meshes;
+    return rendered.filter(Boolean);
   }
 
-  return async function expand(frame, snapshot) {
-    if (frame.version === undefined) {
-      return frame;
-    }
-
-    if (frame.version !== 2 || !Number.isSafeInteger(frame.seq) || !Number.isFinite(frame.t)) {
+  async function expand(frame, snapshot) {
+    if (frame.version !== 3 || !Number.isSafeInteger(frame.seq) || !Number.isFinite(frame.t)) {
       throw new Error("Invalid live frame version or timestamp");
     }
 
     if (snapshot) {
       actors.clear();
-      poses.clear();
-      terrain.clear();
-      revision = frame.revision;
       time = undefined;
       camera = undefined;
+      hud = undefined;
     } else {
       requireState(frame.seq === seq + 1 && frame.t >= time);
     }
@@ -143,46 +77,60 @@ export function createLiveState() {
     seq = frame.seq;
     const duration = time === undefined ? 0 : frame.t - time;
     time = frame.t;
-    camera = frame.camera ?? camera;
-    requireState(camera && Array.isArray(frame.actors) && frame.actors.length <= 2048);
+
+    if (frame.camera) {
+      requireState(Array.isArray(frame.camera) && frame.camera.length <= 8);
+      camera = frame.camera.concat(camera?.slice(frame.camera.length) ?? []);
+    }
+
+    if (frame.hud) {
+      hud = { ...hud, ...frame.hud };
+    }
+
+    const updates = frame.actors ?? [];
+    requireState(camera && Array.isArray(updates) && updates.length <= 2048);
 
     for (const id of frame.removed ?? []) {
       actors.delete(id);
     }
 
-    const ground = frame.terrain ? await updateTerrain(frame.terrain) : undefined;
-    const changes = new Map();
+    for (const update of updates) {
+      // Movement tuples retain the previous member, hits and appearance.
+      if (Array.isArray(update)) {
+        const [id, x, y, z, yaw] = update;
+        const state = actors.get(id);
+        requireState(state && update.length === 5);
+        state.actor = { ...state.actor, x, y, z, yaw };
 
-    for (const { source, pose, mesh, ...actor } of frame.actors) {
-      let shape = await resolveMesh(mesh, source, revision, false);
-
-      if (pose !== undefined) {
-        requireState(Number.isInteger(pose) && pose >= 0 && pose < 128);
-
-        if (shape) {
-          poses.set(pose, shape);
-        } else {
-          shape = poses.get(pose);
-          requireState(shape);
-        }
+        continue;
       }
 
-      requireState(shape || actors.has(actor.id));
-      actors.set(actor.id, actor);
+      const { source, ...actor } = update;
+      const state = actors.get(actor.id) ?? {};
 
-      if (shape) {
-        changes.set(actor.id, shape);
+      if (source) {
+        state.source = { ...state.source, ...source };
+        state.play = undefined;
+        state.start = time;
       }
+
+      requireState(state.source);
+      state.actor = actor;
+      actors.set(actor.id, state);
     }
 
     requireState(actors.size <= 2048);
 
-    return {
-      ...frame,
-      camera,
-      duration,
-      terrain: ground,
-      actors: Array.from(actors.values(), (actor) => ({ ...actor, mesh: changes.get(actor.id) })),
-    };
-  };
+    const ground =
+      snapshot || frame.terrain || (frame.camera && world.limited)
+        ? world.update(frame.terrain ?? [], snapshot, camera)
+        : undefined;
+    const [terrain, visible] = await Promise.all([ground, sample(time, false)]);
+
+    return { ...frame, camera, hud: frame.hud && hud, duration, terrain, actors: visible };
+  }
+
+  expand.animate = (elapsed) => sample(time + elapsed, true);
+
+  return expand;
 }

@@ -1,211 +1,273 @@
-import { loadAsset, supportedRevision } from "./live-assets";
+import { loadAsset } from "./live-assets";
+import { assemble } from "./live-appearance";
+import { applyClassic } from "./live-classic";
+import { applyWeighted } from "./live-weighted";
 
-// PlayerComposition.getEquipmentIds() encodes kits and worn items in separate ranges.
-const KIT_OFFSET = 256;
-const ITEM_OFFSET = 2048;
+const appearances = new Map();
 
-async function loadPose(animation, frame, revision) {
-  const sequence = await loadAsset("animations", animation, revision);
-
-  if (sequence?.poses?.[frame] == null) {
-    return null;
-  }
-
-  const [skeleton, pose] = await Promise.all([
-    loadAsset("skeletons", sequence.skeleton, revision),
-    loadAsset("poses", sequence.poses[frame], revision),
+function appearance(source, sequence) {
+  const key = JSON.stringify([
+    source.kind,
+    source.id,
+    source.npc,
+    source.gender,
+    source.equipment,
+    source.colors,
+    source.overrides,
+    sequence?.leftHandItem,
+    sequence?.rightHandItem,
   ]);
+  const cached = appearances.get(key);
 
-  if (!skeleton?.bones || !pose?.transforms) {
-    return null;
+  if (cached) {
+    appearances.delete(key);
+    appearances.set(key, cached);
+
+    return cached;
   }
 
-  return { sequence, bones: skeleton.bones, transforms: pose.transforms };
+  if (appearances.size >= 64) {
+    appearances.delete(appearances.keys().next().value);
+  }
+
+  const building = assemble(source, sequence).catch((error) => {
+    appearances.delete(key);
+
+    throw error;
+  });
+  appearances.set(key, building);
+
+  return building;
 }
 
-async function skinTransforms(source, revision) {
-  const action = source.animation >= 0;
-  const moving = source.movement >= 0;
+// The starting frame is supplied by the streamer. Use sender time so slow
+// downloads and dropped render ticks cannot slow subsequent animation.
+function timeline(sequence, start, movement) {
+  const weighted = sequence.skeletalAnimation != null;
+  const count = weighted ? sequence.animMayaEnd - sequence.animMayaStart : sequence.frames?.length;
 
-  if (!action && !moving) {
-    return [];
-  }
-
-  const [primary, movement] = await Promise.all([
-    action && loadPose(source.animation, source.frame, revision),
-    moving && loadPose(source.movement, source.movementFrame, revision),
-  ]);
-
-  if ((action && !primary) || (moving && !movement)) {
+  if (!count || !Number.isInteger(start) || start < 0 || start >= count) {
     return null;
   }
 
-  if (action && moving && primary.sequence.skeleton !== movement.sequence.skeleton) {
-    return null;
+  const ends = [];
+  let duration = 0;
+
+  for (let i = 0; i < count; i++) {
+    duration += weighted ? 20 : Math.max(20, sequence.durationsMs[i]);
+    ends.push(duration);
   }
 
-  // The skeleton maps model skin groups to bones. The action can delegate some bones to movement.
-  const pose = primary || movement;
+  const step = sequence.frameStep > 0 && sequence.frameStep <= count ? sequence.frameStep : movement ? count : 0;
+  const loopStart = ends[count - step - 1] ?? 0;
+  const loop = duration - loopStart;
 
-  return pose.bones.map((bone) =>
-    movement && pose.sequence.movementBones?.includes(bone) ? movement.transforms[bone] : pose.transforms[bone],
-  );
+  return (elapsed) => {
+    let time = (ends[start - 1] ?? 0) + elapsed;
+
+    if (time >= duration) {
+      if (!loop || (!movement && time - loopStart >= loop * sequence.maxLoops)) {
+        return -1;
+      }
+
+      time = loopStart + ((time - loopStart) % loop);
+    }
+
+    return weighted ? Math.floor(time / 20) : ends.findIndex((end) => time < end);
+  };
 }
 
-function appendModel(output, model, transforms, palette, colors, height) {
-  const vertexOffset = output.v.length / 3;
-  const faceOffset = output.f.length / 4;
-
-  for (let i = 0; i < model.v.length; i += 3) {
-    const x = model.v[i];
-    const y = model.v[i + 1];
-    const z = model.v[i + 2];
-    const matrix = transforms[model.groups?.[i / 3]];
-
-    if (!matrix) {
-      output.v.push(x, y, z - height);
-
-      continue;
-    }
-
-    // Row major 3 by 4 skin matrices in local east, north, down coordinates.
-    for (let row = 0; row < 12; row += 4) {
-      const value = matrix[row] * x + matrix[row + 1] * y + matrix[row + 2] * z + matrix[row + 3];
-      output.v.push(Math.round(value) - (row === 8 ? height : 0));
-    }
+async function pose(sequence, index) {
+  if (!sequence || index < 0) {
+    return null;
   }
 
-  function recolor(color) {
-    const rule = palette[color];
+  if (sequence.skeletalAnimation != null) {
+    const curves = await loadAsset("skeletal-animations", sequence.skeletalAnimation);
+    const skeleton = curves && (await loadAsset("skeletons", curves.skeleton));
 
-    return rule?.[1][colors?.[rule[0]]] ?? color;
+    return skeleton && { sequence, frame: index, curves, skeleton };
   }
 
-  for (let i = 0; i < model.f.length; i += 4) {
-    let color = model.f[i + 3];
+  const frame = await loadAsset("frames", sequence.frames[index]);
+  const skeleton = frame?.indexFrameIds && (await loadAsset("skeletons", frame.skeleton));
 
-    if (palette) {
-      if (Number.isInteger(color)) {
-        color = recolor(color);
-      } else if (color.length === 3) {
-        color = color.map(recolor);
+  return skeleton && { sequence, frame, skeleton };
+}
+
+function transform(mesh, definition) {
+  if (!definition) {
+    return;
+  }
+
+  const width = definition.widthScale ?? definition.resizeX ?? 128;
+  const height = definition.heightScale ?? definition.resizeY ?? 128;
+  const turns = (definition.rotation ?? 0) / 90;
+
+  for (let i = 0; i < mesh.v.length; i += 3) {
+    let x = Math.trunc((mesh.v[i] * width) / 128);
+    let y = Math.trunc((mesh.v[i + 1] * width) / 128);
+
+    if (turns & 1) {
+      [x, y] = [y, -x];
+    }
+
+    mesh.v[i] = turns & 2 ? -x : x;
+    mesh.v[i + 1] = turns & 2 ? -y : y;
+    mesh.v[i + 2] = Math.trunc((mesh.v[i + 2] * height) / 128);
+  }
+}
+
+function attach(mesh, effect, height) {
+  const vertex = mesh.v.length / 3;
+  const face = mesh.f.length / 4;
+
+  for (let i = 0; i < effect.v.length; i += 3) {
+    mesh.v.push(effect.v[i], effect.v[i + 1], effect.v[i + 2] - height);
+  }
+
+  for (let i = 0; i < effect.f.length; i += 4) {
+    mesh.f.push(vertex + effect.f[i], vertex + effect.f[i + 1], vertex + effect.f[i + 2], effect.f[i + 3]);
+  }
+
+  for (let i = 0; i < (effect.layers?.length ?? 0); i += 3) {
+    mesh.layers ??= [];
+    mesh.layers.push(face + effect.layers[i], effect.layers[i + 1], effect.layers[i + 2]);
+  }
+}
+
+async function track(source, world) {
+  const effect = source.kind === "effects";
+  const object = source.kind === "objects" ? await world.object(source) : null;
+
+  if (source.kind === "objects" && !object) {
+    return null;
+  }
+
+  const id =
+    effect && source.animation == null ? (await loadAsset("effects", source.id))?.animationId : source.animation;
+  const [action, movement] = await Promise.all([
+    id >= 0 ? loadAsset("animations", id) : null,
+    source.movement >= 0 ? loadAsset("animations", source.movement) : null,
+  ]);
+  const primary = action && timeline(action, source.frame, !!object || source.projectile);
+  const secondary = movement && timeline(movement, source.movementFrame, true);
+
+  // Missing sequences leave the underlying actor visible. Hold on to the
+  // active base even if other actors cycle through the shared appearance cache.
+  let currentBase;
+  let usingAction;
+  let previous;
+  let result;
+
+  return async (elapsed) => {
+    const a = primary ? primary(elapsed) : -1;
+    const b = secondary ? secondary(elapsed) : -1;
+
+    if (effect && primary && a < 0) {
+      return null;
+    }
+
+    const key = a + "/" + b;
+
+    if (previous === key) {
+      return result;
+    }
+
+    if (!currentBase || usingAction !== a >= 0) {
+      usingAction = a >= 0;
+      currentBase = object ?? appearance(source, usingAction ? action : null);
+    }
+
+    const [base, first, second] = await Promise.all([currentBase, pose(action, a), pose(movement, b)]);
+
+    if (!base) {
+      return null;
+    }
+
+    const mesh = { ...base, v: base.v.slice(), layers: base.layers?.slice() };
+    const active = first ?? second;
+
+    if (active) {
+      const apply = active.curves ? applyWeighted : applyClassic;
+
+      const blend = first && second && Boolean(first.curves) === Boolean(second.curves);
+
+      if (!apply(mesh, active, blend ? second : null)) {
+        mesh.v = base.v.slice();
+
+        if (blend && !apply(mesh, active)) {
+          mesh.v = base.v.slice();
+        }
       }
     }
 
-    output.f.push(model.f[i] + vertexOffset, model.f[i + 1] + vertexOffset, model.f[i + 2] + vertexOffset, color);
-  }
+    transform(mesh, base.definition);
 
-  if (model.layers) {
-    output.layers ??= [];
+    if (source.projectile && source.pitch) {
+      // Projectile tips face local south. Positive pitch points the tip down.
+      const angle = (-source.pitch * Math.PI) / 1024;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
 
-    for (let i = 0; i < model.layers.length; i += 3) {
-      output.layers.push(model.layers[i] + faceOffset, model.layers[i + 1], model.layers[i + 2]);
+      for (let i = 0; i < mesh.v.length; i += 3) {
+        const north = mesh.v[i + 1];
+        const down = mesh.v[i + 2];
+        mesh.v[i + 1] = Math.round(north * cos - down * sin);
+        mesh.v[i + 2] = Math.round(north * sin + down * cos);
+      }
     }
-  }
+
+    previous = key;
+    result = { v: mesh.v, f: mesh.f, layers: mesh.layers };
+
+    return result;
+  };
 }
 
-async function parts(kind, id, source, revision) {
-  const definition = await loadAsset(kind, id, revision);
-
-  if (!definition) {
+export async function playback(source, world) {
+  if (!source || !["player", "npcs", "effects", "objects"].includes(source.kind) || source.spots?.length > 32) {
     return null;
   }
 
-  let ids = definition.models;
+  const spots = source.spots?.filter(([, frame]) => frame >= 0) ?? [];
+  const [body, ...effects] = await Promise.all([
+    track(source, world),
+    ...spots.map(([id, frame]) => track({ kind: "effects", id, frame })),
+  ]);
 
-  if (definition.byGender) {
-    ids = definition.byGender[source.gender];
-  } else if (definition.parts) {
-    ids = definition.parts[source.part ?? 0];
-  }
-
-  if (!Array.isArray(ids)) {
+  if (!body) {
     return null;
   }
 
-  const models = await Promise.all(ids.map((model) => loadAsset("models", model, revision)));
-
-  if (models.some((model) => !model?.v || !model?.f)) {
-    return null;
+  if (!spots.length) {
+    return body;
   }
 
-  return { models, definition };
-}
+  let previous = [];
+  let combined;
 
-async function appearance(source, revision) {
-  if (source.kind !== "player") {
-    return [await parts(source.kind, source.id, source, revision)];
-  }
+  return async (elapsed) => {
+    const parts = await Promise.all([body(elapsed), ...effects.map((sample) => sample?.(elapsed))]);
 
-  if (Number.isInteger(source.npc) && source.npc >= 0) {
-    return [await parts("npcs", source.npc, source, revision)];
-  }
-
-  if (!Array.isArray(source.equipment) || source.equipment.length > 12) {
-    return [];
-  }
-
-  const worn = source.equipment.filter((id) => id >= KIT_OFFSET);
-
-  return Promise.all(
-    worn.map((id) =>
-      id >= ITEM_OFFSET
-        ? parts("items", id - ITEM_OFFSET, source, revision)
-        : parts("kits", id - KIT_OFFSET, source, revision),
-    ),
-  );
-}
-
-export async function reconstruct(source, revision) {
-  if (!source || supportedRevision === null || revision !== supportedRevision || source.projectile) {
-    return null;
-  }
-
-  if (source.kind === "terrain") {
-    return loadAsset("terrain", source.id, revision);
-  }
-
-  if (!["player", "npcs", "objects", "effects"].includes(source.kind)) {
-    return null;
-  }
-
-  const pieces = await appearance(source, revision);
-
-  if (!pieces.length || pieces.includes(null)) {
-    return null;
-  }
-
-  const transforms = await skinTransforms(source, revision);
-
-  if (!transforms) {
-    return null;
-  }
-
-  const output = { v: [], f: [] };
-
-  for (const { models, definition } of pieces) {
-    for (const model of models) {
-      appendModel(output, model, transforms, definition.palette, source.colors, 0);
-    }
-  }
-
-  for (const [id, frame, height] of source.spots ?? []) {
-    const effect = await parts("effects", id, source, revision);
-
-    if (!effect) {
+    if (!parts[0]) {
       return null;
     }
 
-    const pose = await skinTransforms({ animation: effect.definition.animation, frame }, revision);
-
-    if (!pose) {
-      return null;
+    if (parts.every((part, i) => part === previous[i])) {
+      return combined;
     }
 
-    for (const model of effect.models) {
-      appendModel(output, model, pose, null, null, height);
-    }
-  }
+    previous = parts;
+    const { v, f, layers } = parts[0];
+    combined = { v: v.slice(), f: f.slice(), layers: layers?.slice() };
 
-  return output.f.length ? output : null;
+    for (let i = 1; i < parts.length; i++) {
+      if (parts[i]) {
+        attach(combined, parts[i], spots[i - 1][2]);
+      }
+    }
+
+    return combined;
+  };
 }

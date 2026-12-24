@@ -207,12 +207,10 @@ export function createLiveScene(canvas, onLabels, layerCount) {
     for (const { mesh, from, to, yaw, previousYaw, member, hits } of actors.values()) {
       const position = new Vector3().lerpVectors(from, to, progress);
 
-      if (mesh && yaw !== undefined) {
+      if (mesh) {
         mesh.position.copy(position);
         const turn = MathUtils.euclideanModulo(yaw - previousYaw + 1024, 2048) - 1024;
         mesh.rotation.z = (-(previousYaw + turn * progress) * Math.PI) / 1024;
-      } else {
-        mesh?.position.subVectors(position, to);
       }
 
       if (member || hits?.length) {
@@ -253,6 +251,22 @@ export function createLiveScene(canvas, onLabels, layerCount) {
       textures.needsUpdate = true;
     }
 
+    if (frame.animation) {
+      for (const { id, mesh } of frame.actors) {
+        const actor = actors.get(id);
+
+        if (actor) {
+          remove(actor.mesh);
+          actor.mesh = mesh ? addMesh(mesh) : undefined;
+        }
+      }
+
+      cancelAnimationFrame(animation);
+      draw();
+
+      return;
+    }
+
     if (frame.terrain) {
       remove(terrain);
       terrain = addMesh(frame.terrain);
@@ -270,7 +284,7 @@ export function createLiveScene(canvas, onLabels, layerCount) {
     for (const { id, member, hits, mesh, x, y, z, yaw } of frame.actors) {
       const old = actors.get(id);
 
-      if (mesh) {
+      if (mesh !== undefined) {
         remove(old?.mesh);
       }
 
@@ -282,7 +296,7 @@ export function createLiveScene(canvas, onLabels, layerCount) {
         previousYaw: old?.yaw ?? yaw,
         member,
         hits,
-        mesh: mesh ? addMesh(mesh) : old?.mesh,
+        mesh: mesh === undefined ? old?.mesh : mesh && addMesh(mesh),
       });
     }
 

@@ -1,3 +1,4 @@
+import decoderUrl from "./live-decoder.js?worker&url";
 import { createLiveScene } from "./live-scene";
 
 export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }) {
@@ -9,12 +10,16 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
 
   let socket;
   let decoder;
+  let bootstrapUrl;
   let scene;
   let closed = false;
   let playing = false;
   let decoding = false;
   let timer;
+  let terrainTimer;
+  let loadingTerrain = false;
   const queue = [];
+  let queuedBytes = 0;
 
   function stop(status) {
     if (closed) {
@@ -23,8 +28,14 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
 
     closed = true;
     clearTimeout(timer);
+    clearTimeout(terrainTimer);
     socket?.close();
     decoder?.terminate();
+
+    if (bootstrapUrl) {
+      URL.revokeObjectURL(bootstrapUrl);
+    }
+
     scene?.dispose();
     queue.length = 0;
     canvas.removeEventListener("webglcontextlost", fail);
@@ -42,6 +53,7 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
     if (!decoding && queue.length) {
       decoding = true;
       const frame = queue.shift();
+      queuedBytes -= frame.byteLength;
       decoder.postMessage(frame, [frame]);
     }
   }
@@ -67,7 +79,10 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
       return;
     }
 
-    if (queue.length >= 8) {
+    // Keep ordered state deltas while the worker fetches a newly visible region.
+    queuedBytes += data.byteLength;
+
+    if (queue.length >= 300 || queuedBytes > 8 * 1024 * 1024) {
       stop("reconnecting");
 
       return;
@@ -85,6 +100,14 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
   }
 
   try {
+    // The worker entry must share the page origin, even when Vite serves its modules elsewhere.
+    if (import.meta.env.DEV && new URL(decoderUrl, location.href).origin !== location.origin) {
+      const bootstrap = new Blob([`import ${JSON.stringify(decoderUrl)};`], { type: "text/javascript" });
+      bootstrapUrl = URL.createObjectURL(bootstrap);
+    }
+
+    decoder = new Worker(bootstrapUrl ?? decoderUrl, { type: "module" });
+    decoder.onerror = fail;
     socket = new WebSocket(endpoint);
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
@@ -94,8 +117,6 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
     };
     socket.onmessage = receive;
     socket.onclose = () => stop("reconnecting");
-    decoder = new Worker(new URL("./live-decoder.js", import.meta.url), { type: "module" });
-    decoder.onerror = fail;
     decoder.onmessage = ({ data }) => {
       if (closed) {
         return;
@@ -103,6 +124,18 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
 
       if (data?.resync) {
         stop("reconnecting");
+
+        return;
+      }
+
+      if (data?.loadingTerrain) {
+        if (playing) {
+          // Avoid flashing the overlay for cached chunks and small scenery changes.
+          terrainTimer = setTimeout(() => {
+            loadingTerrain = true;
+            onStatus("region");
+          }, 200);
+        }
 
         return;
       }
@@ -117,11 +150,18 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
         scene ??= createLiveScene(canvas, onLabels, data.layerCount);
         scene.render(data);
 
+        if (data.animation) {
+          return;
+        }
+
         if (data.hud) {
           onHud(data.hud);
         }
 
-        if (!playing) {
+        clearTimeout(terrainTimer);
+
+        if (!playing || loadingTerrain) {
+          loadingTerrain = false;
           playing = true;
           onStatus("playing");
         }

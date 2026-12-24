@@ -6,6 +6,8 @@
   "author": "",
   "main": "index.js",
   "scripts": {
+    "dump:live": "node update.js --live-assets",
+    "publish:live": "node live-publish.js",
     "update": "node update.js && node item-tags/build-item-tags.js"
   },
   "dependencies": {

@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { prepareLiveBundles } = require("./live-bundles");
 
 const kinds = ["models", "terrain", "objects", "npcs", "kits", "items", "skeletons", "animations", "effects", "poses"];
 
@@ -12,7 +13,12 @@ function prepareLiveAssets() {
     return;
   }
 
-  const { revision, verified } = JSON.parse(fs.readFileSync(path.join(source, "manifest.json"), "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(path.join(source, "manifest.json"), "utf8"));
+  const { revision, verified, rendererCompatible } = manifest;
+  if (rendererCompatible === false) {
+    prepareLiveBundles(source, path.resolve(__dirname, "live-packs"), manifest);
+    return;
+  }
   if (
     !Number.isSafeInteger(revision) ||
     revision <= 0 ||

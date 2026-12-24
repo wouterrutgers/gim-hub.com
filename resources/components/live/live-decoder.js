@@ -70,7 +70,7 @@ function prepare(meshes, transfers, scenery = false) {
     }
   }
 
-  check(triangles <= (scenery ? 131072 : 65536));
+  check(triangles <= (scenery ? 262144 : 65536));
   const positions = new Float32Array(triangles * 9);
   const colors = new Float32Array(triangles * 9);
   const surfaces = new Uint8Array(triangles * 9);
@@ -141,10 +141,54 @@ function prepare(meshes, transfers, scenery = false) {
   return { positions, colors, surfaces, mapping, opaqueVertices };
 }
 
+function prepareActor({ id, x, y, z, yaw, hits, member, mesh }, transfers) {
+  check(typeof id === "string" && numbers([x, y, z, yaw], 4));
+  check(!hits || numbers(hits, hits.length));
+  check(member == null || Number.isInteger(member));
+
+  return { id, x, y, z, yaw, hits, member, mesh: mesh && prepare([mesh], transfers, id.startsWith("scenery:")) };
+}
+
+let timer;
+let animation;
+let received;
+
+async function animate() {
+  const actors = await expand.animate(performance.now() - received);
+
+  if (!actors.length) {
+    return;
+  }
+
+  const transfers = [];
+  const frame = {
+    animation: true,
+    actors: actors.map((actor) => prepareActor(actor, transfers)),
+    textures: await takeTextures(transfers),
+  };
+  self.postMessage(frame, transfers);
+}
+
+function schedule() {
+  timer = setTimeout(() => {
+    animation = animate()
+      .then(schedule)
+      .catch(() => self.postMessage(null));
+  }, 50);
+}
+
 self.onmessage = async function readFrame({ data }) {
   try {
+    await animation;
+    clearTimeout(timer);
+    received = performance.now();
     const raw = await decode(data);
     const snapshot = raw.reset || new Uint8Array(data)[0] === 1;
+
+    if (raw.terrain?.length) {
+      self.postMessage({ loadingTerrain: true });
+    }
+
     const { camera, hud, actors, terrain, duration, brightness = 0.8 } = await expand(raw, snapshot);
 
     if (snapshot) {
@@ -171,17 +215,11 @@ self.onmessage = async function readFrame({ data }) {
       reset: snapshot,
       terrain: terrain && prepare(terrain, transfers, true),
       hud,
-      actors: actors.map(({ id, x, y, z, yaw, hits, member, mesh }) => {
-        check(typeof id === "string" && numbers([x, y, z], 3));
-        check(raw.version !== 2 || Number.isFinite(yaw));
-        check(!hits || numbers(hits, hits.length));
-        check(member == null || Number.isInteger(member));
-
-        return { id, x, y, z, yaw, hits, member, mesh: mesh && prepare([mesh], transfers, id.startsWith("scenery:")) };
-      }),
+      actors: actors.map((actor) => prepareActor(actor, transfers)),
     };
     frame.textures = await takeTextures(transfers);
     self.postMessage(frame, transfers);
+    schedule();
   } catch (error) {
     self.postMessage(error instanceof ResyncRequired ? { resync: true } : null);
   }

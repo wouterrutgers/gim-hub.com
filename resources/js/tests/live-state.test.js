@@ -1,55 +1,62 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { createLiveState, ResyncRequired } from "../../components/live/live-state";
 
-it("replays movement and terrain changes and requires a fresh snapshot after a missing delta", async function liveState() {
-  const receive = createLiveState();
-  const camera = [100, 100, -500, 0, 0.6, 600, 800, 600];
-  const mesh = { v: [0, 0, 0, 0, 1, 0, 1, 0, 0], f: [0, 1, 2, 0x123456] };
-  const floor = { id: 8, ...mesh };
-  const actor = { id: "self", x: 0, y: 1, z: 0, yaw: 0 };
-  const snapshot = {
-    version: 2,
-    seq: 4,
-    t: 150,
-    camera,
-    terrain: [floor],
-    actors: [{ ...actor, pose: 0, mesh }],
-  };
-  await receive(snapshot, true);
-  const step = { version: 2, seq: 5, t: 201, terrain: [8, { ...mesh, id: 9 }], actors: [{ ...actor, x: 1 }] };
-  const moved = await receive(step, false);
-  expect(moved.camera).toEqual(camera);
-  expect(moved.duration).toBe(51);
-  expect(moved.terrain).toEqual([floor, { ...mesh, id: 9 }]);
-  expect(moved.actors).toEqual([{ ...actor, x: 1 }]);
+vi.mock("../../components/live/live-reconstruction", () => ({
+  playback:
+    async ({ id, animation }) =>
+    (elapsed) => ({ v: [id, animation, elapsed], f: [] }),
+}));
 
-  const repeated = await receive({ version: 2, seq: 6, t: 240, actors: [{ ...actor, pose: 0 }] }, false);
-  expect(repeated.actors[0].mesh).toEqual(mesh);
+const camera = [100, 100, -500, 0, 0.6, 600, 800, 600];
+const actor = { id: "n1", x: 0, y: 1, z: 0, yaw: 0 };
+const snapshot = {
+  version: 3,
+  seq: 4,
+  t: 150,
+  camera,
+  hud: { health: [96, 99], prayer: [95, 99], inventory: [42, 1] },
+  actors: [{ ...actor, source: { kind: "npcs", id: 12, animation: 4 } }],
+};
+
+it("keeps local animation time across movement, merges action changes and resyncs after missing deltas", async function liveState() {
+  const receive = createLiveState();
+  await receive(snapshot, true);
+  const step = {
+    version: 3,
+    seq: 5,
+    t: 201,
+    camera: [38],
+    hud: { prayer: [94, 99] },
+    actors: [[actor.id, 1, 1, 0, 512]],
+  };
+  const moved = await receive(step, false);
+  expect(moved.camera).toEqual([38, ...camera.slice(1)]);
+  expect(moved.hud).toEqual({ ...snapshot.hud, prayer: [94, 99] });
+  expect(moved.actors[0]).toMatchObject({ x: 1, yaw: 512 });
+  expect(moved.duration).toBe(51);
+  expect(moved.actors[0].mesh.v).toEqual([12, 4, 51]);
+  expect((await receive.animate(120))[0].mesh.v).toEqual([12, 4, 171]);
+  const changed = await receive(
+    { version: 3, seq: 6, t: 240, actors: [{ ...actor, source: { animation: 8 } }] },
+    false,
+  );
+  expect(changed.actors[0].mesh.v).toEqual([12, 8, 0]);
   await expect(receive({ ...step, seq: 8, t: 340 }, false)).rejects.toThrow(ResyncRequired);
 
-  const joined = await receive({ ...snapshot, seq: 10, actors: [], terrain: [] }, true);
+  const joined = await receive({ ...snapshot, seq: 10, actors: [] }, true);
   expect(joined.actors).toEqual([]);
   await expect(receive({ ...step, seq: 11 }, false)).rejects.toThrow(ResyncRequired);
 });
 
-it("places repeated scenery independently and retains it after the first placement leaves", async function placements() {
+it("keeps independent transforms and animation clocks when one of two identical actors leaves", async function placements() {
   const receive = createLiveState();
-  const shape = { v: [0, 0, 0, 10, 0, 0, 0, 10, 0], f: [0, 1, 2, 0] };
-  const source = { kind: "objects", id: 25, x: 0, y: 0, z: 0, yaw: 0 };
-  const frame = {
-    version: 2,
-    seq: 1,
-    t: 0,
-    camera: [100, 100, -500, 0, 0.6, 600, 800, 600],
-    actors: [],
-    terrain: [
-      { id: 1, shape, source },
-      { id: 2, shape: 1, source: { ...source, x: 50, yaw: 512 } },
-    ],
-  };
-  const first = await receive(frame, true);
-  expect(first.terrain[0].v).toEqual(shape.v);
-  expect(first.terrain[1].v).toEqual([50, 0, 0, 50, -10, 0, 60, 0, 0]);
-  const next = await receive({ version: 2, seq: 2, t: 50, actors: [], terrain: [2] }, false);
-  expect(next.terrain).toEqual([first.terrain[1]]);
+  await receive(snapshot, true);
+  const second = { ...snapshot.actors[0], id: "n2", x: 50, yaw: 512 };
+  const both = await receive({ version: 3, seq: 5, t: 200, actors: [second] }, false);
+  expect(both.actors.map(({ x, yaw, mesh }) => [x, yaw, mesh.v[2]])).toEqual([
+    [0, 0, 50],
+    [50, 512, 0],
+  ]);
+  const next = await receive({ version: 3, seq: 6, t: 250, removed: ["n1"] }, false);
+  expect(next.actors).toEqual([{ ...actor, id: "n2", x: 50, yaw: 512, mesh: { v: [12, 4, 50], f: [] } }]);
 });

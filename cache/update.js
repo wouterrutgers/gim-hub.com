@@ -103,6 +103,9 @@ function prepareRunelite(buildScriptPath) {
     for (const name of [
       "Cache",
       "TextureDumper",
+      "LiveAssetDumper",
+      "LiveDefinitionDumper",
+      "LiveTerrainDumper",
       "MapImageDumper",
       "MapTiles",
       "MapLabelDumper",
@@ -522,12 +525,6 @@ async function dumpBossIcons() {
 }
 
 (async () => {
-  prepareLiveAssets();
-
-  if (process.argv.includes("--live-assets")) {
-    return;
-  }
-
   try {
     await execRuneliteGradleApplication({
       buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
@@ -536,13 +533,24 @@ async function dumpBossIcons() {
     });
     await images.prepareLiveTextures(SITE_PATHS.DIRS.liveTextures);
 
+    const xteasLocation = await convertXteasToRuneliteFormat();
+    await execRuneliteGradleApplication({
+      buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
+      mainClass: "net.runelite.cache.LiveAssetDumper",
+      runArgs: `${osrsCacheDirectory} ${path.resolve("./live-assets")} ${xteasLocation} ${path.resolve("./cache/metadata.json")} ${path.resolve("./live-textures")}`,
+    });
+    prepareLiveAssets();
+
+    if (process.argv.includes("--live-assets")) {
+      return;
+    }
+
     await dumpItemData();
     const { allIncludedItemIds, wantedData } = await buildItemDataJson();
     await dumpQuestMapping();
     await dumpBossIcons();
 
     await dumpItemImages(allIncludedItemIds);
-    const xteasLocation = await convertXteasToRuneliteFormat();
     const mapDump = dumpMapData(xteasLocation);
     const results = await Promise.allSettled([
       images.convertPngImages(path.resolve("./item-images")),

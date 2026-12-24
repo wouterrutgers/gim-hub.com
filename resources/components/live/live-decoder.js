@@ -1,3 +1,4 @@
+import { loadManifest } from "./live-assets";
 import { layerCount, takeTextures, textureLayer } from "./live-textures";
 import { createLiveState, ResyncRequired } from "./live-state";
 
@@ -184,6 +185,10 @@ self.onmessage = async function readFrame({ data }) {
     received = performance.now();
     const raw = await decode(data);
     const snapshot = raw.reset || new Uint8Array(data)[0] === 1;
+
+    if (snapshot) {
+      await loadManifest();
+    }
 
     if (raw.terrain?.length) {
       self.postMessage({ loadingTerrain: true });

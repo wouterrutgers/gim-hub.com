@@ -38,9 +38,15 @@ function collection() {
     fs.cpSync("live-packs", path.join(process.argv[3], "live-packs"), { recursive: true });
   `,
   );
-  fs.writeFileSync(path.join(cache, "cf"), '#!/bin/sh\necho "$@" > "$PATH/deployed"\nexit "$STATUS"\n', {
-    mode: 0o755,
-  });
+  fs.writeFileSync(
+    path.join(cache, "cf"),
+    `#!/bin/sh
+echo "$@" > "$PATH/deployed"
+echo '{"version_id":"1234abcd-0000-0000-0000-000000000000","preview_url":"https://1234abcd-assets.example.com"}' > "$WRANGLER_OUTPUT_FILE_PATH"
+exit "$STATUS"
+`,
+    { mode: 0o755 },
+  );
 
   return {
     reference,
@@ -77,8 +83,9 @@ it("updates the manifest reference only after a successful deployment", function
   expect(fs.readFileSync(reference, "utf8")).toBe("previous");
 
   expect(publish(0).status).toBe(0);
+  expect(fs.readFileSync(deployed, "utf8").trim()).toBe("workers versions create ./live-packs");
   expect(JSON.parse(fs.readFileSync(reference, "utf8"))).toEqual({
-    manifest: "https://assets.example.com/manifest.json",
+    manifest: "https://1234abcd-assets.example.com/manifest.json",
     hash: hash("sha256", manifest),
   });
 });

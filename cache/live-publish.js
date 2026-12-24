@@ -53,17 +53,24 @@ try {
     throw new Error(`Missing live asset: ${expected.values().next().value}`);
   }
 
-  const headers = [
-    "/*\n  Access-Control-Allow-Origin: *",
-    "/manifest.json\n  Cache-Control: no-cache",
-    ...Object.keys(groups).map((kind) => `/${kind}/*\n  Cache-Control: public, max-age=31536000, immutable`),
-  ];
-  fs.writeFileSync(path.join(directory, "_headers"), `${headers.join("\n")}\n`);
+  const headers = "/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=31536000, immutable\n";
+  fs.writeFileSync(path.join(directory, "_headers"), headers);
 
-  execFileSync("cf", ["deploy", "./live-packs", ...(dryRun ? ["--dry-run"] : [])], { cwd: workspace, stdio: "inherit" });
+  // Keep the deployed origin intact for existing clients. Each version serves its own complete collection.
+  const output = path.join(workspace, "version.jsonl");
+  execFileSync("cf", ["workers", "versions", "create", "./live-packs", ...(dryRun ? ["--dry-run"] : [])], {
+    cwd: workspace,
+    stdio: "inherit",
+    env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: output },
+  });
 
   if (!dryRun) {
-    const reference = { manifest: `${baseUrl.origin}/manifest.json`, hash: hash("sha256", manifest) };
+    const version = JSON.parse(fs.readFileSync(output, "utf8").trim());
+    if (!version.version_id || version.preview_url !== `https://${version.version_id.slice(0, 8)}-${baseUrl.host}`) {
+      throw new Error("Cloudflare did not return a Version URL for the configured live assets Worker.");
+    }
+
+    const reference = { manifest: `${version.preview_url}/manifest.json`, hash: hash("sha256", manifest) };
     const file = path.join(__dirname, "../resources/assets/data/live-scenes.json");
     const temporary = `${file}.tmp`;
     try {

@@ -69,7 +69,7 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
       if (type === "ended") {
         stop("ended");
       } else if (type === "waiting") {
-        if (playing) {
+        if (playing || decoding) {
           stop("reconnecting");
         } else {
           onStatus("waiting");

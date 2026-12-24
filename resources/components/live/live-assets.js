@@ -21,8 +21,12 @@ async function readManifest() {
   return { scenes, files, bundleSize };
 }
 
-function index() {
-  return (manifest ??= readManifest());
+export function loadManifest() {
+  return (manifest ??= readManifest().catch((error) => {
+    manifest = undefined;
+
+    throw error;
+  }));
 }
 
 export function textureUrl(id) {
@@ -40,7 +44,7 @@ async function unpack(path) {
 }
 
 export async function loadRegion(id) {
-  const path = (await index()).scenes[id];
+  const path = (await loadManifest()).scenes[id];
 
   return path ? unpack(path) : null;
 }
@@ -50,7 +54,7 @@ export async function loadAsset(kind, id) {
     return null;
   }
 
-  const { files, bundleSize } = await index();
+  const { files, bundleSize } = await loadManifest();
   const path = files[kind]?.[Math.floor(id / bundleSize)];
 
   if (!path) {

@@ -29,6 +29,7 @@ export function mockGroupDataResponse({ roster, cowKiller, banks, sharedBank }, 
     const member = {
       ...DEFAULT_MEMBER,
       name: thurgoRoster.displayName,
+      liveAvailable: true,
       lastOnlineAt,
       bank: banks.get("Thurgo"),
       diaries: {

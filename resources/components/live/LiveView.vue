@@ -82,7 +82,11 @@
     try {
       const [{ watchLive }, ticket] = await Promise.all([
         import("./live-stream"),
-        api.client.requestLiveTicket(props.memberId, signal),
+        api.isDemo
+          ? import("../../api/demo/live-kitchen").then(({ kitchenStream }) =>
+              kitchenStream(() => group.memberStates.get(props.member)),
+            )
+          : api.client.requestLiveTicket(props.memberId, signal),
       ]);
 
       if (signal.aborted) {

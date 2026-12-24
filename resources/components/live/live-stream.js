@@ -1,14 +1,18 @@
 import decoderUrl from "./live-decoder.js?worker&url";
 import { createLiveScene } from "./live-scene";
 
-export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }) {
-  const endpoint = new URL(url, location.href);
+export function watchLive(canvas, { url, ticket, subscribe }, { onStatus, onHud, onLabels }) {
+  const endpoint = subscribe ? null : new URL(url, location.href);
 
-  if (endpoint.host !== location.host || endpoint.protocol !== (location.protocol === "https:" ? "wss:" : "ws:")) {
+  if (
+    endpoint &&
+    (endpoint.host !== location.host || endpoint.protocol !== (location.protocol === "https:" ? "wss:" : "ws:"))
+  ) {
     throw new Error("Invalid live server");
   }
 
   let socket;
+  let unsubscribe;
   let decoder;
   let bootstrapUrl;
   let scene;
@@ -29,6 +33,7 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
     closed = true;
     clearTimeout(timer);
     clearTimeout(terrainTimer);
+    unsubscribe?.();
     socket?.close();
     decoder?.terminate();
 
@@ -164,6 +169,15 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
 
     decoder = new Worker(bootstrapUrl ?? decoderUrl, { type: "module" });
     decoder.onerror = fail;
+    decoder.onmessage = receiveDecoded;
+    canvas.addEventListener("webglcontextlost", fail);
+
+    if (subscribe) {
+      unsubscribe = subscribe(receive, fail);
+
+      return () => stop();
+    }
+
     socket = new WebSocket(endpoint);
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
@@ -173,8 +187,6 @@ export function watchLive(canvas, { url, ticket }, { onStatus, onHud, onLabels }
     };
     socket.onmessage = receive;
     socket.onclose = () => stop("reconnecting");
-    decoder.onmessage = receiveDecoded;
-    canvas.addEventListener("webglcontextlost", fail);
   } catch {
     fail();
   }

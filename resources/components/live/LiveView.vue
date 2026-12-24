@@ -89,7 +89,7 @@
         import("./live-stream"),
         api.isDemo
           ? import("../../api/demo/live-kitchen").then(({ kitchenStream }) =>
-              kitchenStream(() => group.memberStates.get(props.member)),
+              kitchenStream(() => group.memberStates.get(props.member), api.client.startMS),
             )
           : api.client.requestLiveTicket(props.memberId, signal),
       ]);

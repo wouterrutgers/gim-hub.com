@@ -13,19 +13,31 @@ import {
   UNDEAD_COW_LOCATIONS,
 } from "./fixtures";
 
+export const DEMO_TICK_MS = 600;
+
+const TICKS_PER_PIE = 4;
+const KITCHEN_START_TICK = 22 * TICKS_PER_PIE;
+
+export function kitchenTile(tick) {
+  const phase = (tick + KITCHEN_START_TICK) % 128;
+  const step = phase < 122 ? Math.max(0, Math.min(6, phase - 112)) : 128 - phase;
+
+  return HOSIDIUS_KITCHEN_ROUTE[step];
+}
+
 export function mockGroupDataResponse({ roster, cowKiller, banks, sharedBank }, startMS, demoData) {
   const results = [];
   startMS ??= performance.now();
-  const tick = Math.floor((performance.now() - startMS) / 600);
+  const tick = Math.floor((performance.now() - startMS) / DEMO_TICK_MS);
   const lastOnlineAt = new Date(Date.now());
   const thurgoRoster = roster.find(({ originalName }) => originalName === "Thurgo");
 
   if (thurgoRoster) {
-    const cookingTick = tick % 128;
-    const inventoriesBanked = Math.floor(tick / 128) + (cookingTick >= 120 ? 1 : 0);
-    const piesCookedInInventory = cookingTick >= 120 ? 0 : Math.min(28, Math.floor(cookingTick / 4));
-    const walkingStep = cookingTick < 122 ? Math.max(0, Math.min(6, cookingTick - 112)) : 128 - cookingTick;
-    const [x, y] = HOSIDIUS_KITCHEN_ROUTE[walkingStep];
+    const kitchenTick = tick + KITCHEN_START_TICK;
+    const cookingTick = kitchenTick % 128;
+    const inventoriesBanked = Math.floor(kitchenTick / 128) + (cookingTick >= 120 ? 1 : 0);
+    const piesCookedInInventory = cookingTick >= 120 ? 0 : Math.min(28, Math.floor(cookingTick / TICKS_PER_PIE));
+    const [x, y] = kitchenTile(tick);
     const member = {
       ...DEFAULT_MEMBER,
       name: thurgoRoster.displayName,

@@ -67,7 +67,7 @@ export const MAX_DIARY = {
   Wilderness: MAX_DIARY_TIER,
 };
 export const HOSIDIUS_KITCHEN_ROUTE = [
-  [1678, 3621],
+  [1677, 3621],
   [1677, 3620],
   [1676, 3619],
   [1676, 3618],

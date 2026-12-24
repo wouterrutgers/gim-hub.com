@@ -6,7 +6,7 @@
   "author": "",
   "main": "index.js",
   "scripts": {
-    "dump:live": "node update.js --live-assets",
+    "dump:live": "node live-publish.js --dry-run",
     "publish:live": "node live-publish.js",
     "update": "node update.js && node item-tags/build-item-tags.js"
   },

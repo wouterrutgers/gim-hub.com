@@ -87,14 +87,10 @@ export function createLiveScene(canvas, onLabels, layerCount) {
 
       void main() {
         vec3 rgb = tint;
-        if (abs(mapped.z) > .5) {
-          vec4 texel = texture(materials, vec3(mapped.xy, abs(mapped.z) - 1.));
+        if (mapped.z > .5) {
+          vec4 texel = texture(materials, vec3(mapped.xy, mapped.z - 1.));
           if (texel.a < .5) discard;
-          if (mapped.z < 0.) {
-            rgb *= pow(texel.g / .4, 2.);
-          } else {
-            rgb = sRGBTransferEOTF(vec4(pow(texel.rgb, vec3(brightness)) * tint, 1.)).rgb;
-          }
+          rgb = sRGBTransferEOTF(vec4(pow(texel.rgb, vec3(brightness)) * tint, 1.)).rgb;
         } else if (pattern > .5) {
           rgb *= detail();
         }

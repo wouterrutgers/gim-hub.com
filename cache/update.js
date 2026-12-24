@@ -2,7 +2,7 @@ const childProcess = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const images = require("./images");
-const { prepareLiveAssets } = require("./live-assets");
+const { prepareLiveBundles } = require("./live-bundles");
 const fetchWiki = require("./wiki");
 const { buildMapLabels } = require("./map-labels");
 const { buildWantedItems } = require("./wanted-items");
@@ -46,7 +46,6 @@ const SITE_PATHS = (() => {
       itemImages: path.resolve(assets, "item-icons"),
       mapImages: path.resolve(assets, "map-tiles"),
       mapLabels: path.resolve(assets, "map-misc"),
-      liveTextures: path.resolve(assets, "live-textures"),
     },
   };
 })();
@@ -526,22 +525,23 @@ async function dumpBossIcons() {
 
 (async () => {
   try {
-    await execRuneliteGradleApplication({
-      buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
-      mainClass: "net.runelite.cache.TextureDumper",
-      runArgs: `${osrsCacheDirectory} ${path.resolve("./live-textures")}`,
-    });
-    await images.prepareLiveTextures(SITE_PATHS.DIRS.liveTextures);
-
     const xteasLocation = await convertXteasToRuneliteFormat();
-    await execRuneliteGradleApplication({
-      buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
-      mainClass: "net.runelite.cache.LiveAssetDumper",
-      runArgs: `${osrsCacheDirectory} ${path.resolve("./live-assets")} ${xteasLocation} ${path.resolve("./cache/metadata.json")} ${path.resolve("./live-textures")}`,
-    });
-    prepareLiveAssets();
-
-    if (process.argv.includes("--live-assets")) {
+    if (process.argv[2] === "--live-assets") {
+      const workspace = process.argv[3];
+      const textures = path.join(workspace, "live-textures");
+      const source = path.join(workspace, "live-assets");
+      await execRuneliteGradleApplication({
+        buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
+        mainClass: "net.runelite.cache.TextureDumper",
+        runArgs: `${osrsCacheDirectory} ${textures}`,
+      });
+      await execRuneliteGradleApplication({
+        buildScriptPath: RUNELITE_PATHS.BUILD_SCRIPTS.cache,
+        mainClass: "net.runelite.cache.LiveAssetDumper",
+        runArgs: `${osrsCacheDirectory} ${source} ${xteasLocation} ${path.resolve("./cache/metadata.json")} ${textures}`,
+      });
+      const manifest = JSON.parse(fs.readFileSync(path.join(source, "manifest.json"), "utf8"));
+      prepareLiveBundles(source, path.join(workspace, "live-packs"), manifest);
       return;
     }
 

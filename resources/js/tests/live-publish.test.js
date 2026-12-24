@@ -29,7 +29,18 @@ function collection() {
   fs.writeFileSync(path.join(packs, file), model);
   const manifest = JSON.stringify({ files: { models: { 0: file } }, scenes: {}, textures: {} });
   fs.writeFileSync(path.join(packs, "manifest.json"), manifest);
-  fs.writeFileSync(path.join(cache, "cf"), '#!/bin/sh\necho "$@" > deployed\nexit "$STATUS"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(cache, "cloudflare.config.ts"), "module.exports = {};");
+  fs.writeFileSync(
+    path.join(cache, "update.js"),
+    `
+    const fs = require("node:fs");
+    const path = require("node:path");
+    fs.cpSync("live-packs", path.join(process.argv[3], "live-packs"), { recursive: true });
+  `,
+  );
+  fs.writeFileSync(path.join(cache, "cf"), '#!/bin/sh\necho "$@" > "$PATH/deployed"\nexit "$STATUS"\n', {
+    mode: 0o755,
+  });
 
   return {
     reference,
@@ -37,10 +48,13 @@ function collection() {
     model: path.join(packs, file),
     deployed: path.join(cache, "deployed"),
     publish(status) {
-      return spawnSync(process.execPath, ["live-publish.js"], {
+      const result = spawnSync(process.execPath, ["live-publish.js"], {
         cwd: cache,
-        env: { PATH: cache, STATUS: String(status), LIVE_ASSETS_URL: "https://assets.example.com" },
+        env: { PATH: cache, TMPDIR: root, STATUS: String(status), LIVE_ASSETS_URL: "https://assets.example.com" },
       });
+      expect(fs.readdirSync(root).sort()).toEqual(["cache", "resources"]);
+
+      return result;
     },
   };
 }

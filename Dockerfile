@@ -6,12 +6,12 @@ RUN apt-get update \
 
 COPY --from=ghcr.io/mlocati/install-php-extensions:latest /usr/bin/install-php-extensions /usr/local/bin/
 
-RUN install-php-extensions --unsupported-extensions=force \
+RUN install-php-extensions \
     mbstring \
     pcntl \
     pdo_mysql \
     pdo_sqlite \
-    phpredis/phpredis:6.4.0RC2 \
+    phpredis/phpredis:6.4.0 \
     bcmath \
     zip \
     opcache

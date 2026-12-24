@@ -29,6 +29,8 @@ jobs:
     name: Build Docker image (${{ matrix.platform }})
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ${{ matrix.runner }}
+    env:
+      CACHE: type=registry,ref=wouterrutgers/gim-hub.com:buildcache-${{ matrix.platform_name }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,41 +57,39 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build
-        shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
-          CACHE: type=registry,ref=wouterrutgers/gim-hub.com:buildcache-${{ matrix.platform_name }}
+      - name: Resolve mirrored images
+        id: images
         run: |
-          cache_args=(--cache-from "$CACHE")
-          if [[ "$PUBLISH_IMAGE" == true ]]; then
-            cache_args+=(--cache-to "$CACHE,mode=max")
-          fi
+          {
+            echo "contexts<<EOF"
+            for image in dunglas/frankenphp:php8.6 library/composer:latest library/node:26-alpine library/golang:1.26-alpine; do
+              repository=${image%:*}
+              digest=$(curl -fsSL "https://hub.docker.com/v2/repositories/$repository/tags/${image#*:}" | jq -er '.digest')
+              echo "${image#library/}=docker-image://mirror.gcr.io/$repository@$digest"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
-          delay=30
-          while ! docker buildx build \
-            --build-arg "GIM_HUB_RELEASE=$SOURCE_SHA" \
-            --platform "$PLATFORM" \
-            --target production \
-            --output "type=image,name=wouterrutgers/gim-hub.com,push-by-digest=true,name-canonical=true,push=$PUBLISH_IMAGE" \
-            "${cache_args[@]}" \
-            --provenance=false \
-            --metadata-file "$RUNNER_TEMP/build.json" \
-            . 2>&1 | tee "$RUNNER_TEMP/build.log"; do
-            if (( delay > 120 )) || ! grep -Eq '^ERROR: .*https://registry-1\.docker\.io/.*: (429|500|502|503|504) ' "$RUNNER_TEMP/build.log"; then
-              exit 1
-            fi
-
-            echo "::warning::Docker Hub returned a transient error. Retrying in $delay seconds."
-            sleep "$delay"
-            delay=$((delay * 2))
-          done
+      - name: Build
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-contexts: ${{ steps.images.outputs.contexts }}
+          build-args: |
+            GIM_HUB_RELEASE=${{ env.SOURCE_SHA }}
+          platforms: ${{ matrix.platform }}
+          target: production
+          outputs: type=image,name=wouterrutgers/gim-hub.com,push-by-digest=true,name-canonical=true,push=${{ env.PUBLISH_IMAGE }}
+          cache-from: ${{ env.CACHE }}
+          cache-to: ${{ env.PUBLISH_IMAGE == 'true' && format('{0},mode=max', env.CACHE) || '' }}
+          provenance: false
 
       - name: Export digest
         if: env.PUBLISH_IMAGE == 'true'
         run: |
           mkdir -p /tmp/digests
-          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
+          digest="${{ steps.build.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
 
       - name: Upload digest

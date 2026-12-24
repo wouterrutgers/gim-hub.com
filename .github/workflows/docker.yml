@@ -27,10 +27,14 @@ env:
 jobs:
   build:
     name: Build Docker image (${{ matrix.platform }})
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ${{ matrix.runner }}
     env:
-      CACHE: type=registry,ref=wouterrutgers/gim-hub.com:buildcache-${{ matrix.platform_name }}
+      CACHE: type=gha,scope=docker-${{ matrix.platform_name }}
     strategy:
       fail-fast: false
       matrix:
@@ -47,9 +51,6 @@ jobs:
         with:
           ref: ${{ env.SOURCE_SHA }}
 
-      - name: Set up Docker buildx
-        uses: docker/setup-buildx-action@v4
-
       - name: Login to DockerHub
         if: env.PUBLISH_IMAGE == 'true'
         uses: docker/login-action@v4.8.0
@@ -57,25 +58,18 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Resolve mirrored images
-        id: images
-        run: |
-          {
-            echo "contexts<<EOF"
-            for image in dunglas/frankenphp:php8.6 library/composer:latest library/node:26-alpine library/golang:1.26-alpine; do
-              repository=${image%:*}
-              digest=$(curl -fsSL "https://hub.docker.com/v2/repositories/$repository/tags/${image#*:}" | jq -er '.digest')
-              echo "${image#library/}=docker-image://mirror.gcr.io/$repository@$digest"
-            done
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+      - name: Set up Docker buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["public.ecr.aws/docker", "mirror.gcr.io"]
 
       - name: Build
         id: build
         uses: docker/build-push-action@v7
         with:
           context: .
-          build-contexts: ${{ steps.images.outputs.contexts }}
           build-args: |
             GIM_HUB_RELEASE=${{ env.SOURCE_SHA }}
           platforms: ${{ matrix.platform }}
@@ -113,9 +107,6 @@ jobs:
           path: /tmp/digests
           pattern: digests-*
           merge-multiple: true
-
-      - name: Set up Docker buildx
-        uses: docker/setup-buildx-action@v4
 
       - name: Login to DockerHub
         uses: docker/login-action@v4.8.0

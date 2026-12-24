@@ -29,7 +29,9 @@
     return new Map([...group.memberStates].map(([name, player]) => [player.id, name]));
   });
   const messages = {
-    waiting: "Starting live view…",
+    waiting: api.isDemo
+      ? "Starting live view…"
+      : "Viewing is delayed by 15 seconds. Keep this tab visible while you wait.",
     loading: "Loading game world…",
     region: "Loading new area…",
     reconnecting: "Reconnecting…",
@@ -60,6 +62,9 @@
   function updateStatus(next) {
     if (next === "playing") {
       window.clearTimeout(timeout);
+    } else if (next === "waiting" && !api.isDemo) {
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(expire, 30000);
     } else if (status.value === "playing") {
       timeout = window.setTimeout(expire, 15000);
     }

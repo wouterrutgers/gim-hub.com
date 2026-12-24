@@ -12,8 +12,8 @@
   "devDependencies": {
     "@date-fns/utc": "^2.1.1",
     "@stylistic/eslint-plugin": "^6.1.0",
-    "@tanstack/vue-virtual": "^3.14.3",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@tanstack/vue-virtual": "^3.14.4",
+    "@vitejs/plugin-vue": "^6.1.2",
     "chart.js": "^4.6.3",
     "chartjs-adapter-date-fns": "^3.0.0",
     "date-fns": "^4.4.0",
@@ -24,10 +24,10 @@
     "stylelint-config-standard": "^41.1.0",
     "three": "^0.188.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
-    "vite-plus": "1.11.0",
-    "vue": "^3.5.47",
+    "vite-plus": "1.11.1",
+    "vue": "^3.5.48",
     "vue-chartjs": "^5.3.7",
-    "vue-router": "^5.7.5",
+    "vue-router": "^5.7.6",
     "zod": "^4.6.7"
   },
   "packageManager": "pnpm@12.30.1"

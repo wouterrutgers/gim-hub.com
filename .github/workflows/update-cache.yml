@@ -93,7 +93,7 @@ jobs:
         working-directory: cache
 
       - name: Install Cloudflare CLI
-        run: npm install --global cf@1.3.0
+        run: pnpm add --global cf@latest
 
       - uses: actions/setup-java@v6
         with:

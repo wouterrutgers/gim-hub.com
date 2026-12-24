@@ -19,7 +19,7 @@ it.each([
   { aliceXp: 20000, recipient: "Alice", other: "Bob" },
   { aliceXp: 0, recipient: "Bob", other: "Alice" },
 ])(
-  "shows $recipient’s shard offering and accessible supplies when Alice has $aliceXp XP",
+  "keeps shared bones and counts only the selected player’s wine when switching from $recipient to $other",
   async ({ aliceXp, recipient, other }) => {
     const names = ["Bob", "Alice"];
     const items = new Map([
@@ -50,6 +50,7 @@ it.each([
     const container = document.createElement("div");
     const app = createTestApplication(BankedExperience);
     app.use(createTestPinia());
+    document.body.append(container);
     app.mount(container);
 
     await vi.waitFor(() =>
@@ -75,6 +76,16 @@ it.each([
     expect(bones.querySelector(".banked-training-locations").textContent).toContain("Bob");
     expect(shards.querySelector(".banked-training-locations").textContent).toContain(recipient);
     expect(shards.querySelector(".banked-training-locations").textContent).not.toContain(other);
+    expect(shards.querySelector(".banked-other-owners").textContent).toContain(other);
+
+    container.querySelector(`input[type="radio"][value="${other}"]`).click();
+    await nextTick();
+
+    expect(bones.textContent).toContain("8 banked");
+    expect(shards.querySelector(".banked-training-locations").textContent).toContain(other);
+    expect(shards.querySelector(".banked-other-owners").textContent).toContain(recipient);
+    expect(shards.querySelector(".banked-ingredient-missing").textContent).toContain("1 / 2");
+    expect(container.querySelector(".banked-experience-total strong").textContent).toBe(aliceXp === 0 ? "0" : "2,000");
   },
 );
 

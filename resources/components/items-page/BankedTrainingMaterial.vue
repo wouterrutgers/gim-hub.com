@@ -5,6 +5,7 @@
 
   const props = defineProps({
     row: { type: Object, required: true },
+    otherStock: { type: Map, required: true },
     supplies: { type: Map, required: true },
     skill: { type: String, required: true },
     itemName: { type: Function, required: true },
@@ -90,7 +91,11 @@
             </option>
           </select>
         </span>
-        <strong v-else>{{ row.method.name }}</strong>
+        <strong
+          v-else
+          :class="{ 'banked-repeated-method': row.method.name.toLowerCase() === materialName.toLowerCase() }"
+          >{{ row.method.name }}</strong
+        >
       </div>
       <div class="banked-training-result">
         <strong v-if="row.excluded">Excluded</strong>
@@ -145,7 +150,16 @@
               </span>
             </li>
           </ul>
-          <p v-else>No banked stock</p>
+          <p v-else>No banked stock available for this plan</p>
+          <div v-if="otherStock.has(ingredient.itemId)" class="banked-other-stock">
+            <strong>{{ format.format(otherStock.get(ingredient.itemId).total) }} in group</strong>
+            <span>{{ format.format(otherStock.get(ingredient.itemId).quantity) }} held by others (untradeable)</span>
+            <ul class="banked-other-owners" role="list">
+              <li v-for="[owner, quantity] in otherStock.get(ingredient.itemId).owners" :key="owner">
+                <span>{{ owner }}</span><span>{{ format.format(quantity) }}</span>
+              </li>
+            </ul>
+          </div>
         </li>
       </ul>
       <p v-if="materialsOpen && row.method.modifier?.note" class="banked-ingredients-note">

@@ -17,9 +17,9 @@
       <p>Banked XP estimates how much experience you could earn with the supplies you already have.</p>
       <ol class="banked-help-instructions">
         <li>
-          <strong>Choose supplies and a skill.</strong> Under <strong>Supplies</strong>, pick the group or a player.
-          Group supplies let you compare the XP and level each member could reach. Selecting a player uses their own
-          supplies.
+          <strong>Choose supplies and a skill.</strong> Choose <strong>All group supplies</strong> to compare players.
+          Select a player in <strong>Member projections</strong> to see their plan. Choose a name under
+          <strong>Supplies</strong> to use only that player’s items.
         </li>
         <li>
           <strong>Pick a method.</strong> If a material has several methods, leave it on <strong>Automatic</strong> or
@@ -33,9 +33,10 @@
         </li>
       </ol>
       <p class="banked-help-note">
-        Each skill is estimated separately, so supplies can appear in several plans. The group total and materials show
-        the player who can gain the most XP in that skill. Ties use player name order. Member projections use outfit
-        pieces found in each player’s synced storage or equipment. With
+        Each skill is estimated separately, so supplies can appear in several plans. The first plan shown is for the
+        player who can gain the most XP in that skill. Other members’ untradeable items are shown for reference and do
+        not count towards that plan. Ties use player name order. Member projections use outfit pieces found in each
+        player’s synced storage or equipment. With
         <strong>Respect level requirements</strong> enabled, only methods unlocked at the player’s starting levels
         count. All estimates assume access to quests, locations, and tools.
       </p>

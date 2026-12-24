@@ -156,9 +156,11 @@
     });
   }
 
-  function projectMembers(skill) {
-    const levelKey = settingsStore.enableVirtualLevels ? "levelVirtual" : "levelReal";
+  function displayedLevel(experience) {
+    return settingsStore.enableVirtualLevels ? experience.levelVirtual : experience.levelReal;
+  }
 
+  function projectMembers(skill) {
     return groupCandidates.value.map(({ name, experience, supplies }) => {
       const currentXp = experience?.[skill];
 
@@ -178,13 +180,13 @@
         supplies,
         currentXp,
         projectedXp,
-        currentLevel: decomposeExperience(currentXp)[levelKey],
-        projectedLevel: decomposeExperience(projectedXp)[levelKey],
+        currentLevel: displayedLevel(decomposeExperience(currentXp)),
+        projectedLevel: displayedLevel(decomposeExperience(projectedXp)),
       };
     });
   }
 
-  const estimates = computed(function calculateEstimates() {
+  const plans = computed(function calculateEstimates() {
     if (!groupStore.loaded || !gameDataStore.gameData.items || !trainingCatalogue.value) {
       return [];
     }
@@ -199,7 +201,7 @@
           undefined,
         );
 
-        return { skill, total: 0, rows: [], ...best, projections };
+        return { skill, rows: [], ...best, highest: best?.total, projections };
       }
 
       const currentExperience = memberSkills.value?.[skill];
@@ -210,21 +212,80 @@
         skill,
         ...estimate,
         supplies: personalSupplies.value,
-        level: current?.levelReal,
-        projected: current && decomposeExperience(currentExperience + estimate.total).levelReal,
+        level: current && displayedLevel(current),
+        projected:
+          current && displayedLevel(decomposeExperience(Math.min(200_000_000, currentExperience + estimate.total))),
         nextLevel: current && current.levelReal < 99 ? current.xpMilestoneOfNext - currentExperience : undefined,
       };
     });
   });
+  const selectedPlayers = reactive(new Map());
+  const estimates = computed(() =>
+    plans.value.map((plan) => {
+      const name = selectedPlayers.get(plan.skill);
+      const selected = plan.projections?.find((row) => row.name === name && row.total !== undefined);
+
+      return selected ? { ...plan, ...selected } : plan;
+    }),
+  );
   const selectedSkill = computed(() => estimates.value.find(({ skill }) => skill === rememberedSkill.value));
   const memberProjections = computed(() => selectedSkill.value?.projections ?? []);
   const syncedProjections = computed(() => memberProjections.value.filter((row) => row.total !== undefined));
   const topProjections = computed(() =>
-    syncedProjections.value.filter((row) => Math.floor(row.total) === Math.floor(selectedSkill.value.total)),
+    syncedProjections.value.filter((row) => Math.floor(row.total) === Math.floor(selectedSkill.value.highest)),
   );
   const equalGains = computed(
     () => syncedProjections.value.length > 0 && topProjections.value.length === syncedProjections.value.length,
   );
+  const groupSupplies = computed(() =>
+    bankedSupplies(groupStore.items, "", catalogue.value.aliases, gameDataStore.gameData.items),
+  );
+  const otherStock = computed(() => {
+    const plan = selectedSkill.value;
+    const stock = new Map();
+
+    if (!plan?.name) {
+      return stock;
+    }
+
+    for (const [itemId, supply] of groupSupplies.value) {
+      if (!supply.owned) {
+        continue;
+      }
+
+      const owners = [...supply.owned].filter(([owner]) => owner !== plan.name);
+
+      if (owners.length) {
+        stock.set(itemId, {
+          owners,
+          total: supply.quantity,
+          quantity: supply.quantity - (plan.supplies.get(itemId)?.quantity ?? 0),
+        });
+      }
+    }
+
+    return stock;
+  });
+  const otherMaterials = computed(() => {
+    const plan = selectedSkill.value;
+
+    if (!plan.name) {
+      return [];
+    }
+
+    const shown = new Set(plan.rows.flatMap((row) => row.materials.map(({ itemId }) => itemId)));
+    const materials = new Set(trainingCatalogue.value[plan.skill].map(([, , inputs]) => inputs[0][0]));
+
+    return [...materials]
+      .filter((id) => !shown.has(id) && otherStock.value.has(id))
+      .map((id) => ({ id, ...otherStock.value.get(id) }));
+  });
+
+  function selectPlayer(name) {
+    selectedPlayers.set(selectedSkill.value.skill, name);
+    announceTrainingTotal();
+  }
+
   const hasExcludedMaterials = computed(() => Boolean(excluded.value[selectedSkill.value?.skill]?.size));
   const hasIncludedMaterials = computed(() => selectedSkill.value?.rows.some(({ excluded }) => !excluded));
   const activeGear = computed(() => trainingGear[selectedSkill.value?.skill]);
@@ -237,7 +298,9 @@
       return;
     }
 
-    const firstSkill = availableSkills.reduce((best, entry) => (entry.total > best.total ? entry : best));
+    const firstSkill = availableSkills.reduce((best, entry) =>
+      (entry.total ?? -1) > (best.total ?? -1) ? entry : best,
+    );
     setRememberedSkill(firstSkill.skill);
   });
 
@@ -311,9 +374,13 @@
     );
   }
 
+  function formatGain(total) {
+    return total === undefined ? "Waiting for skill data" : `${experienceFormat.format(Math.floor(total))} XP`;
+  }
+
   function announceTrainingTotal(methodSummary = "") {
     const { skill, total } = selectedSkill.value;
-    announcement.value = `${methodSummary}${experienceFormat.format(Math.floor(total))} banked XP in ${skill}.`;
+    announcement.value = `${methodSummary}${skill}: ${formatGain(total)}.`;
   }
 
   function changeProjectionRequirements(event) {
@@ -432,7 +499,7 @@
           <span class="select-container">
             <select :value="member" @change="selectedMember = $event.target.value">
               <option value="">All group supplies</option>
-              <option v-for="name in memberNames" :key="name">{{ name }}</option>
+              <option v-for="name in memberNames" :key="name" :value="name">{{ name }}’s supplies only</option>
             </select>
           </span>
         </label>
@@ -457,7 +524,7 @@
           <span class="select-container">
             <select :value="selectedSkill.skill" @change="selectSkill($event.target.value)">
               <option v-for="{ skill, total } in estimates" :key="skill" :value="skill">
-                {{ skill }} ({{ experienceFormat.format(Math.floor(total)) }} XP)
+                {{ skill }} ({{ formatGain(total) }})
               </option>
             </select>
           </span>
@@ -475,7 +542,7 @@
           >
             <CachedImage :src="skillIcons[skill]" alt="" width="21" height="21" />
             <span>{{ skill }}</span>
-            <small>{{ experienceFormat.format(Math.floor(total)) }} XP</small>
+            <small>{{ formatGain(total) }}</small>
           </button>
         </div>
 
@@ -487,7 +554,7 @@
               </span>
               <div class="banked-training-score-text">
                 <h3 id="banked-training-skill">{{ selectedSkill.skill }}</h3>
-                <p class="banked-experience-total">
+                <p v-if="selectedSkill.total !== undefined" class="banked-experience-total">
                   <strong>{{ experienceFormat.format(Math.floor(selectedSkill.total)) }}</strong> <span>banked XP</span>
                 </p>
                 <p v-if="!member" class="banked-experience-caption">
@@ -496,10 +563,13 @@
                     {{ syncedProjections.length === memberProjections.length ? "member" : "member with synced levels" }}
                     can gain this much XP.
                   </template>
+                  <template v-else-if="selectedSkill.total < selectedSkill.highest">
+                    Training plan for {{ selectedSkill.name }}.
+                  </template>
                   <template v-else-if="topProjections.length">
                     Highest banked XP for {{ topProjections.map((row) => row.name).join(", ") }}.
                   </template>
-                  <template v-else>No eligible player with synced levels for this estimate.</template>
+                  <template v-else>Waiting for skill data.</template>
                 </p>
                 <p v-else-if="selectedSkill.level === undefined" class="banked-experience-caption">
                   Waiting for this player's skill levels.
@@ -516,7 +586,10 @@
                     </strong>
                   </template>
                 </p>
-                <span v-if="selectedSkill.nextLevel !== undefined" class="banked-experience-caption">
+                <span
+                  v-if="selectedSkill.projected <= 99 && selectedSkill.nextLevel !== undefined"
+                  class="banked-experience-caption"
+                >
                   {{ experienceFormat.format(selectedSkill.nextLevel) }} XP to level {{ selectedSkill.level + 1 }}
                 </span>
               </div>
@@ -530,11 +603,8 @@
                 <div>
                   <h4 id="banked-projections-heading">Member projections</h4>
                   <p class="banked-experience-caption">
-                    Each player can use the group’s tradeable supplies and their own untradeable items<span
-                      v-if="activeGear?.outfit"
-                    >
-                      with their own synced outfit</span
-                    >.
+                    Select a player to view their plan. Each player can use the group’s tradeable supplies and their own
+                    untradeable items<span v-if="activeGear?.outfit"> and synced outfit</span>.
                   </p>
                 </div>
                 <label class="banked-training-checkbox">
@@ -555,7 +625,17 @@
                 <tbody>
                   <tr v-for="row in memberProjections" :key="row.name">
                     <th scope="row">
-                      {{ row.name }}
+                      <label class="banked-player-choice">
+                        <input
+                          type="radio"
+                          name="banked-player"
+                          :value="row.name"
+                          :checked="row.name === selectedSkill.name"
+                          :disabled="row.total === undefined"
+                          @change="selectPlayer(row.name)"
+                        />
+                        {{ row.name }}
+                      </label>
                       <small v-if="row.total !== undefined && !equalGains" class="banked-member-gain-inline">
                         +{{ experienceFormat.format(Math.floor(row.total)) }} banked XP
                       </small>
@@ -583,9 +663,6 @@
                   </tr>
                 </tbody>
               </table>
-              <p v-if="memberProjections.some((row) => row.projectedLevel > 99)" class="banked-experience-caption">
-                Levels above 99 are virtual.
-              </p>
             </section>
             <div v-if="activeGear || selectedSkill.level !== undefined" class="banked-training-options">
               <label
@@ -734,9 +811,11 @@
             </details>
           </div>
 
-          <section aria-labelledby="banked-materials-heading">
+          <section v-if="selectedSkill.total !== undefined" aria-labelledby="banked-materials-heading">
             <header class="banked-materials-header">
-              <h4 id="banked-materials-heading">Training materials</h4>
+              <h4 id="banked-materials-heading">
+                Training materials<span v-if="selectedSkill.name"> for {{ selectedSkill.name }}</span>
+              </h4>
               <div v-if="selectedSkill.rows.length" class="banked-materials-actions">
                 <button
                   type="button"
@@ -769,6 +848,7 @@
                   :key="selectedSkill.skill + ':' + row.itemId + ':' + (row.followUp ? row.method.index : 'primary')"
                   :row="row"
                   :supplies="selectedSkill.supplies"
+                  :other-stock="otherStock"
                   :skill="selectedSkill.skill"
                   :item-name="itemName"
                   :stored-item-name="storedItemName"
@@ -781,7 +861,30 @@
             </div>
             <p v-else class="banked-experience-status">
               No banked materials match the supported {{ selectedSkill.skill }} methods.
+              <button v-if="member" type="button" class="men-button small" @click="selectedMember = ''">
+                View group supplies
+              </button>
             </p>
+            <details v-if="otherMaterials.length" class="banked-training-ingredients banked-other-materials">
+              <summary>Other members’ untradeable materials ({{ otherMaterials.length }})</summary>
+              <ul role="list">
+                <li v-for="{ id, quantity, owners } in otherMaterials" :key="id">
+                  <details>
+                    <summary>
+                      <CachedImage :src="itemIcon(id)" alt="" width="18" height="18" />
+                      <strong>{{ itemName(id) }}</strong>
+                      <small>{{ owners.length }} {{ owners.length === 1 ? "owner" : "owners" }}</small>
+                      <strong>{{ experienceFormat.format(quantity) }} total</strong>
+                    </summary>
+                    <ul class="banked-other-owners" role="list">
+                      <li v-for="[owner, count] in owners" :key="owner">
+                        <span>{{ owner }}</span><span>{{ experienceFormat.format(count) }}</span>
+                      </li>
+                    </ul>
+                  </details>
+                </li>
+              </ul>
+            </details>
           </section>
         </section>
       </div>

@@ -281,10 +281,54 @@
   font-weight: normal;
 }
 
+.banked-projections tbody tr {
+  position: relative;
+}
+
+.banked-player-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: calc(var(--banked-control-size) - 6px);
+}
+
+.banked-player-choice input {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--banked-accent);
+}
+
+.banked-player-choice:has(:enabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.banked-projections tr:has(:checked) {
+  background: var(--selected);
+}
+
+.banked-projections tbody th {
+  padding-inline-start: 6px;
+}
+
+.banked-projections tr:has(:enabled:not(:checked)):hover {
+  background: var(--surface);
+}
+
 .banked-projections th:not(:first-child),
 .banked-projections td {
   padding-inline: 6px 0;
   text-align: end;
+}
+
+.banked-projections tbody td:last-child {
+  padding-inline-end: 6px;
 }
 
 .banked-projections small {
@@ -562,6 +606,18 @@
   transform: rotate(135deg);
 }
 
+.banked-training .banked-other-materials {
+  margin: 10px 0 0;
+}
+
+.banked-other-materials li details > summary {
+  inline-size: 100%;
+}
+
+.banked-training .banked-other-materials > summary {
+  margin: 0;
+}
+
 .banked-experience details > summary:hover {
   text-decoration: underline;
 }
@@ -578,6 +634,27 @@
   background: var(--surface-sunken);
 }
 
+.banked-other-stock {
+  display: grid;
+  gap: 3px;
+  margin: 7px 0 0 25px;
+  padding-block-start: 7px;
+  border-block-start: 1px solid var(--light-border);
+}
+
+.banked-other-stock strong {
+  color: var(--text);
+}
+
+.banked-other-owners {
+  font-variant-numeric: tabular-nums;
+}
+
+.banked-other-materials .banked-other-owners {
+  margin-inline-start: 42px;
+}
+
+.banked-other-owners li,
 .banked-training-locations li {
   display: flex;
   justify-content: space-between;
@@ -603,6 +680,13 @@
 .banked-training-ingredient strong {
   color: var(--text);
   overflow-wrap: anywhere;
+}
+
+.banked-other-materials small {
+  color: var(--muted);
+  text-align: end;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .banked-training-ingredient span,
@@ -701,6 +785,7 @@
 
   .banked-projections .banked-member-gain-inline {
     display: block;
+    padding-inline-start: 24px;
     font-weight: normal;
   }
 
@@ -724,6 +809,10 @@
   .banked-training-method {
     grid-row: 2;
     grid-column: 3 / -1;
+  }
+
+  .banked-training-method:has(.banked-repeated-method) {
+    display: none;
   }
 
   .banked-training-result {

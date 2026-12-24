@@ -53,6 +53,13 @@ try {
     throw new Error(`Missing live asset: ${expected.values().next().value}`);
   }
 
+  const file = path.join(__dirname, "../resources/assets/data/live-scenes.json");
+  const manifestHash = hash("sha256", manifest);
+  if (!dryRun && fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).hash === manifestHash) {
+    console.log("Live asset manifest unchanged. Skipping publish.");
+    return;
+  }
+
   const headers = "/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=31536000, immutable\n";
   fs.writeFileSync(path.join(directory, "_headers"), headers);
 
@@ -70,8 +77,7 @@ try {
       throw new Error("Cloudflare did not return a Version URL for the configured live assets Worker.");
     }
 
-    const reference = { manifest: `${version.preview_url}/manifest.json`, hash: hash("sha256", manifest) };
-    const file = path.join(__dirname, "../resources/assets/data/live-scenes.json");
+    const reference = { manifest: `${version.preview_url}/manifest.json`, hash: manifestHash };
     const temporary = `${file}.tmp`;
     try {
       fs.writeFileSync(temporary, JSON.stringify(reference));

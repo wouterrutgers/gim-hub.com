@@ -22,7 +22,8 @@ function collection() {
   const reference = path.join(root, "resources/assets/data/live-scenes.json");
   fs.mkdirSync(path.join(packs, "models"), { recursive: true });
   fs.mkdirSync(path.dirname(reference), { recursive: true });
-  fs.writeFileSync(reference, "previous");
+  const previous = JSON.stringify({ manifest: "https://assets.example.com/manifest.json", hash: "previous" });
+  fs.writeFileSync(reference, previous);
   fs.copyFileSync("cache/live-publish.js", path.join(cache, "live-publish.js"));
   const model = gzipSync('{"1":{"vertices":[1,2,3]}}');
   const file = `models/0.${hash("sha256", model).slice(0, 16)}.json.gz`;
@@ -49,6 +50,7 @@ exit "$STATUS"
   );
 
   return {
+    previous,
     reference,
     manifest,
     model: path.join(packs, file),
@@ -66,21 +68,35 @@ exit "$STATUS"
 }
 
 it("blocks an incomplete collection before it can replace the active assets", function incompleteCollection() {
-  const { model, publish, reference, deployed } = collection();
+  const { model, publish, reference, deployed, previous } = collection();
   fs.unlinkSync(model);
 
   expect(publish(0).status).not.toBe(0);
 
   expect(fs.existsSync(deployed)).toBe(false);
-  expect(fs.readFileSync(reference, "utf8")).toBe("previous");
+  expect(fs.readFileSync(reference, "utf8")).toBe(previous);
+});
+
+it("skips publishing and keeps the existing URL when the manifest is unchanged", function unchangedManifest() {
+  const { publish, manifest, reference, deployed } = collection();
+  const current = JSON.stringify({
+    manifest: "https://assets.example.com/manifest.json",
+    hash: hash("sha256", manifest),
+  });
+  fs.writeFileSync(reference, current);
+
+  expect(publish(0).status).toBe(0);
+
+  expect(fs.existsSync(deployed)).toBe(false);
+  expect(fs.readFileSync(reference, "utf8")).toBe(current);
 });
 
 it("updates the manifest reference only after a successful deployment", function deploymentRetry() {
-  const { publish, manifest, reference, deployed } = collection();
+  const { publish, manifest, reference, deployed, previous } = collection();
 
   expect(publish(1).status).not.toBe(0);
   expect(fs.existsSync(deployed)).toBe(true);
-  expect(fs.readFileSync(reference, "utf8")).toBe("previous");
+  expect(fs.readFileSync(reference, "utf8")).toBe(previous);
 
   expect(publish(0).status).toBe(0);
   expect(fs.readFileSync(deployed, "utf8").trim()).toBe("workers versions create ./live-packs");

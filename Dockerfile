@@ -43,7 +43,7 @@ COPY public ./public
 
 RUN pnpm run bundle
 
-FROM golang:1.26-alpine AS live
+FROM golang:1.27-alpine AS live
 WORKDIR /build
 
 COPY docker/live/go.mod docker/live/go.sum ./

@@ -136,8 +136,13 @@ export function buildActivityRecap(recap, memberStates, memberId) {
       continue;
     }
 
-    const [entry] = combineActivityEntries(progress.entries).sort(bestFirst);
-    players.push({ id, name, entry, experience: progress.experience, levels: progress.levels });
+    const [entry, ...remaining] = combineActivityEntries(progress.entries).sort(bestFirst);
+
+    if (entry.type === "xp" && Object.keys(entry.data.skills).length > 1) {
+      remaining.unshift(entry);
+    }
+
+    players.push({ id, name, entry, remaining, experience: progress.experience, levels: progress.levels });
     experience += progress.experience ?? 0;
     levels += progress.levels ?? 0;
     partial ||= progress.experience === null;

@@ -57,6 +57,10 @@ export function combineActivityEntries(entries) {
 }
 
 export function summarizeActivity(entries, gameData) {
+  return activityCategories(combineActivityEntries(entries), gameData);
+}
+
+export function activityCategories(entries, gameData) {
   const categories = new Map([
     ["Skills", []],
     ["Boss kills", []],
@@ -65,7 +69,7 @@ export function summarizeActivity(entries, gameData) {
     ["Drops", []],
   ]);
 
-  for (const entry of combineActivityEntries(entries)) {
+  for (const entry of entries) {
     const presentation = activityPresentation(entry, gameData);
 
     if (entry.type === "xp") {

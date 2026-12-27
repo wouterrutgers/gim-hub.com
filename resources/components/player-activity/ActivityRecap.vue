@@ -1,6 +1,7 @@
 <script setup>
   import { computed, nextTick, ref } from "vue";
   import { activityPresentation, formatActivityNumber } from "../../game/activity";
+  import { activityCategories } from "../../game/activity-summary";
   import { recapRange } from "../../game/activity-recap";
   import { useActivityRecapStore } from "../../stores/activity-recap";
   import { useGameDataStore } from "../../stores/game-data";
@@ -30,6 +31,7 @@
 
       return {
         ...player,
+        categories: activityCategories(player.remaining, gameData.gameData),
         label,
         icon: event.icon ?? event.details[0]?.icon,
         text: label ? text : text[0].toLowerCase() + text.slice(1),
@@ -70,13 +72,35 @@
     </header>
     <ul>
       <li v-for="player in players" :key="player.id">
-        <div>
-          <PlayerIcon :name="player.name" aria-hidden="true" />
-          <strong>{{ player.name }}{{ player.label ? ":" : "" }}</strong>
-          {{ player.text }}.<template v-if="player.unlock"> New collection log slot!</template>
-          <CachedImage v-if="player.icon" :src="player.icon" alt="" width="18" height="18" />
-        </div>
-        <span v-if="player.entry.type !== 'xp' && gains(player)">+{{ gains(player) }}</span>
+        <component
+          :is="player.categories.length ? 'details' : 'div'"
+          class="activity-card-content"
+          :open="player.categories.length > 0"
+        >
+          <component :is="player.categories.length ? 'summary' : 'div'" class="activity-card-summary">
+            <span class="recap-highlight">
+              <PlayerIcon :name="player.name" aria-hidden="true" />
+              <strong>{{ player.name }}{{ player.label ? ":" : "" }}</strong>
+              {{ player.text }}.<template v-if="player.unlock"> New collection log slot!</template>
+              <CachedImage v-if="player.icon" :src="player.icon" alt="" width="18" height="18" />
+            </span>
+            <span v-if="player.entry.type !== 'xp' && gains(player)" class="recap-gains">+{{ gains(player) }}</span>
+            <span
+              v-if="player.categories.length"
+              class="activity-card-chevron chevron chevron-right"
+              aria-hidden="true"
+            />
+          </component>
+          <dl v-if="player.categories.length">
+            <div v-for="[category, rows] in player.categories" :key="category">
+              <dt>{{ category }}</dt>
+              <dd v-for="(row, index) in rows" :key="index">
+                <CachedImage v-if="row.icon" :src="row.icon" alt="" width="16" height="16" />
+                {{ row.text }}
+              </dd>
+            </div>
+          </dl>
+        </component>
       </li>
     </ul>
     <span v-if="recap.partial">Some skill gains are unavailable.</span>

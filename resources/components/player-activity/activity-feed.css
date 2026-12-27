@@ -510,7 +510,7 @@
     padding-block: 8px;
   }
 
-  .activity-page-feed .activity-card-summary {
+  .activity-page-feed .activity-timeline .activity-card-summary {
     grid-template-columns: 160px minmax(0, 1fr) minmax(44px, max-content) 8px;
     column-gap: 12px;
   }
@@ -532,7 +532,7 @@
     text-align: right;
   }
 
-  .activity-page-feed .activity-card-chevron {
+  .activity-page-feed .activity-timeline .activity-card-chevron {
     grid-area: 1 / 4;
   }
 

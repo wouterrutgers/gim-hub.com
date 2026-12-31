@@ -106715,7 +106715,8 @@
     "name": "Accordion",
     "highalch": 0,
     "alchable": true,
-    "mapping": null
+    "mapping": null,
+    "tradeable": true
   },
   "31371": {
     "name": "Vacuum pump",

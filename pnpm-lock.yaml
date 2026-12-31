@@ -192,8 +192,8 @@ importers:
         specifier: ^6.1.1
         version: 6.1.1(oxlint@1.99.0(vite-plus@1.12.0(@vitest/ui@5.1.2)(jsdom@31.3.0)))
       '@tanstack/vue-virtual':
-        specifier: ^3.14.4
-        version: 3.14.4(vue@3.5.48)
+        specifier: ^3.14.5
+        version: 3.14.5(vue@3.5.48)
       '@vitejs/plugin-vue':
         specifier: ^6.1.2
         version: 6.1.2(@voidzero-dev/vite-plus-core@8.4.5000)(vue@3.5.48)
@@ -621,11 +621,11 @@ packages:
       oxlint:
         optional: true
 
-  '@tanstack/virtual-core@3.22.2':
-    resolution: {integrity: sha512-z/4l0ofpCPSTQPOlKp7BEzCr0ojvKwjJ1RYadtgILUqhTM15hsRPJ5nCKCWRiphZzqT9tBJjBD+Ol81FgK+PCg==}
+  '@tanstack/virtual-core@3.22.3':
+    resolution: {integrity: sha512-Xi9ArHnCkaOvHJPKZ88Lh+l2qxRVx9ehFQzIR81qx9+apyUDT/4HnxMqf1Q0w5bgSzvqpTVppJ6A6ey2+sODgQ==}
 
-  '@tanstack/vue-virtual@3.14.4':
-    resolution: {integrity: sha512-uXU2S/MEGXRSFmfybCgeRRFNDV77LaPqEcsIRadm2UyQ93efdn1aL4g5fVTj/dbim64l7cV51IBwRycP2eTPjA==}
+  '@tanstack/vue-virtual@3.14.5':
+    resolution: {integrity: sha512-mZ/ToR0/s5LhpSl6gzugGHO+7JY0Fenx65U6Jf7h3wC4wuDMvTSTI7hS7X7ZKv6ih4U2cMGpBVq18gDzXeKgaQ==}
     peerDependencies:
       vue: ^2.7.0 || ^3.0.0
 
@@ -1836,11 +1836,11 @@ snapshots:
     optionalDependencies:
       oxlint: 1.99.0(vite-plus@1.12.0(@vitest/ui@5.1.2)(jsdom@31.3.0))
 
-  '@tanstack/virtual-core@3.22.2': {}
+  '@tanstack/virtual-core@3.22.3': {}
 
-  '@tanstack/vue-virtual@3.14.4(vue@3.5.48)':
+  '@tanstack/vue-virtual@3.14.5(vue@3.5.48)':
     dependencies:
-      '@tanstack/virtual-core': 3.22.2
+      '@tanstack/virtual-core': 3.22.3
       vue: 3.5.48
 
   '@testing-library/dom@10.4.2':

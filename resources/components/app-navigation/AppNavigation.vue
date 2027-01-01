@@ -8,7 +8,6 @@
   import GroupSwitcher from "../group-switcher/GroupSwitcher.vue";
   import Modal from "../modal/Modal.vue";
   import { useModal } from "../modal/use-modal";
-  import { wrappedHelm } from "../wrapped/use-wrapped-invitation";
   import DonateWindow from "./DonateWindow.vue";
   import "./app-navigation.css";
 
@@ -47,7 +46,6 @@
   ];
 
   const secondaryLinks = [
-    { label: "Wrapped", href: "/group/wrapped", icon: wrappedHelm, featured: true },
     { label: "Settings", href: "/group/settings", icon: "/ui/785-0.png" },
     { label: "Plugin setup", href: "/group/setup-instructions", icon: "/ui/1094-0.png" },
     { label: "What's new", href: "/changelog", icon: "/item-icons/11169.webp" },
@@ -166,10 +164,8 @@
             :key="link.href"
             :href="link.href"
             :selected="route.path === link.href"
-            :class-name="link.featured ? 'nav-wrapped-link' : undefined"
             @click="closeMore"
           >
-            <CachedImage v-if="link.featured" class="nav-tool-icon" :src="link.icon" alt="" width="20" height="20" />
             {{ link.label }}
           </AppLink>
           <a
@@ -194,7 +190,6 @@
           :key="link.href"
           :href="link.href"
           :selected="route.path === link.href"
-          :class-name="link.featured ? 'nav-wrapped-link' : undefined"
           :aria-label="link.label"
           :data-tooltip="navigationCollapsed ? link.label : undefined"
         >

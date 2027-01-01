@@ -16,12 +16,6 @@ async function openDemo() {
   return "/group/items";
 }
 
-async function openWrappedDemo() {
-  await useApiStore().logInDemo();
-
-  return "/group/wrapped";
-}
-
 function logOut() {
   const apiStore = useApiStore();
 
@@ -46,11 +40,6 @@ const routes = [
     path: "/demo",
     component: LoadingScreen,
     beforeEnter: openDemo,
-  },
-  {
-    path: "/demo/wrapped",
-    component: LoadingScreen,
-    beforeEnter: openWrappedDemo,
   },
   {
     path: "/create-group",
@@ -85,13 +74,6 @@ const routes = [
     beforeEnter: logOut,
   },
   { path: "/group", redirect: "/group/items" },
-  {
-    path: "/group/wrapped",
-    component: function loadWrappedPage() {
-      return import("./components/wrapped/WrappedPage.vue");
-    },
-    meta: { layout: "wrapped" },
-  },
   {
     path: "/group/setup-instructions",
     component: function loadAuthenticatedSetupInstructions() {

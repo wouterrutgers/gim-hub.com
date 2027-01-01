@@ -8,7 +8,6 @@
   import { openModalCount } from "../modal/use-modal";
   import ActivityFeed from "../player-activity/ActivityFeed.vue";
   import PlayerPreferences from "../player-preferences/PlayerPreferences.vue";
-  import WrappedInvitation from "../wrapped/WrappedInvitation.vue";
   import SidePanels from "./SidePanels.vue";
   import PluginWarnings from "./PluginWarnings.vue";
   import "./layout.css";
@@ -98,9 +97,7 @@
     </aside>
     <main id="main-content" ref="mainContent" class="pointer-passthrough" :aria-label="pageName" tabindex="-1">
       <PlayerPreferences />
-      <PluginWarnings>
-        <WrappedInvitation @dismiss="focusMainContent" />
-      </PluginWarnings>
+      <PluginWarnings />
       <div class="workspace-page pointer-passthrough">
         <slot />
       </div>

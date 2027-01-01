@@ -16,8 +16,6 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
   const apiStore = useApiStore();
   const gameDataStore = useGameDataStore();
   const state = shallowRef(createGroupState());
-  const collectionLogsLoaded = ref(false);
-  const collectionLogsError = ref(false);
   const loaded = ref(false);
   const syncError = ref(false);
 
@@ -53,29 +51,19 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
       throw new Error("No active API connection.");
     }
 
-    try {
-      const collections = await client.fetchGroupCollectionLogs();
+    const collections = await client.fetchGroupCollectionLogs();
 
-      if (apiStore.client !== client) {
-        return;
-      }
-
-      const updates = new Map();
-
-      for (const [name, collection] of collections) {
-        updates.set(name, { collection });
-      }
-
-      state.value = updateGroupState(state.value, updates, { partial: true });
-      collectionLogsLoaded.value = true;
-      collectionLogsError.value = false;
-    } catch (reason) {
-      if (apiStore.client === client && !collectionLogsLoaded.value) {
-        collectionLogsError.value = true;
-      }
-
-      throw reason;
+    if (apiStore.client !== client) {
+      return;
     }
+
+    const updates = new Map();
+
+    for (const [name, collection] of collections) {
+      updates.set(name, { collection });
+    }
+
+    state.value = updateGroupState(state.value, updates, { partial: true });
   }
 
   watch(
@@ -84,8 +72,6 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
     },
     function connectClient(client, _previousClient, onCleanup) {
       state.value = createGroupState();
-      collectionLogsLoaded.value = false;
-      collectionLogsError.value = false;
       loaded.value = false;
       syncError.value = false;
 
@@ -149,8 +135,6 @@ export const useGroupStore = defineStore("group", function createGroupStore() {
     memberColors,
     collections,
     experienceDrops,
-    collectionLogsLoaded,
-    collectionLogsError,
     loaded,
     syncError,
     updateMemberColors,

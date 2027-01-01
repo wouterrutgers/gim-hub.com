@@ -24,7 +24,6 @@
     return (
       canvasMapIsInteractive.value ||
       route.meta.layout === "unauthed" ||
-      route.meta.layout === "wrapped" ||
       (route.meta.layout === "authed" && settingsStore.pageBackgroundOpacity < 100)
     );
   });

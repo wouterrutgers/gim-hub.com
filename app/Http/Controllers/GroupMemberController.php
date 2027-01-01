@@ -289,7 +289,7 @@ class GroupMemberController extends Controller
     {
         $request = request();
         $validated = $request->validate([
-            'period' => ['sometimes', 'required', ['in', 'Day', 'Week', 'Month', 'Year', 'YearToDate', 'All']],
+            'period' => ['sometimes', 'required', ['in', 'Day', 'Week', 'Month', 'Year', 'All']],
             'start' => ['sometimes', 'required', 'date', ['before', 'end']],
             'end' => [['required_without', 'period'], 'date', ['before_or_equal', 'now']],
         ]);
@@ -301,7 +301,6 @@ class GroupMemberController extends Controller
                 'Week' => $end->subWeek(),
                 'Month' => $end->subMonthNoOverflow(),
                 'Year' => $end->subYearNoOverflow(),
-                'YearToDate' => $end->startOfYear(),
                 'All' => null,
             };
         } else {
@@ -313,7 +312,6 @@ class GroupMemberController extends Controller
             $request->attributes->get('group'),
             $start,
             $end,
-            baselineBeforeStart: ($validated['period'] ?? null) === 'YearToDate',
         ));
     }
 

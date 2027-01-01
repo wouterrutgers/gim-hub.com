@@ -79,5 +79,4 @@
     </ul>
     <p class="plugin-warnings-instructions">Install or update <strong>GIM hub</strong> in RuneLite's Plugin Hub.</p>
   </section>
-  <slot v-else />
 </template>

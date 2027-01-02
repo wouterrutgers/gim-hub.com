@@ -1,8 +1,6 @@
 packages:
   - "."
 
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: "*"
+permissions:
+  vue-router:
+    skills: false
